@@ -18,6 +18,7 @@
 #include <QFontMetrics>
 #include <QResizeEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListView>
 #include <QPushButton>
 #include <QSlider>
@@ -317,6 +318,7 @@ void LightingPanel::setupUi() {
     // Data carries the enumerator; the display text is translated around it.
     m_skyDistCombo->addItem(QString(), static_cast<int>(quantiloom::SkyDistribution::Isotropic));
     m_skyDistCombo->addItem(QString(), static_cast<int>(quantiloom::SkyDistribution::HosekWilkie));
+    m_skyDistCombo->addItem(QString(), static_cast<int>(quantiloom::SkyDistribution::Prague));
     connect(m_skyDistCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &LightingPanel::onSkyDistributionEdited);
     m_skyDistCaption = new QLabel(m_skyDistGroup);
@@ -333,6 +335,92 @@ void LightingPanel::setupUi() {
             this, &LightingPanel::onSkyDistributionEdited);
     m_turbidityCaption = new QLabel(m_skyDistGroup);
     skyDistLayout->addRow(m_turbidityCaption, m_turbiditySpin);
+
+    // The Prague sky model's inputs. Not a shape over the solar LUT's diffuse
+    // column like Hosek-Wilkie but an atmosphere of its own, read from a
+    // dataset file the user downloads -- so the file is the first thing the
+    // group asks for. Hidden under the other two distributions rather than
+    // disabled: six inert rows under "Isotropic" would read as settings that
+    // matter. The values are kept, and the menu's dataset entry still works,
+    // so a dataset can be chosen before switching the sky over.
+    m_pragueGroup = new QGroupBox(m_skyDistGroup);
+    auto* pragueLayout = new QFormLayout(m_pragueGroup);
+
+    auto* datasetRow = new QHBoxLayout();
+    m_pragueDatasetEdit = new QLineEdit(m_pragueGroup);
+    // Without a minimum a long path would widen the dock, as the map's would.
+    m_pragueDatasetEdit->setMinimumWidth(1);
+    connect(m_pragueDatasetEdit, &QLineEdit::editingFinished,
+            this, &LightingPanel::onPragueSkyEdited);
+    datasetRow->addWidget(m_pragueDatasetEdit, 1);
+    m_pragueBrowseButton = new QPushButton(m_pragueGroup);
+    connect(m_pragueBrowseButton, &QPushButton::clicked,
+            this, &LightingPanel::browsePragueDataset);
+    datasetRow->addWidget(m_pragueBrowseButton);
+    m_pragueDatasetCaption = new QLabel(m_pragueGroup);
+    pragueLayout->addRow(m_pragueDatasetCaption, datasetRow);
+
+    // The model's fitted domain; the SDK clamps to it too, with a log line.
+    m_pragueVisibilitySpin = new QDoubleSpinBox(m_pragueGroup);
+    m_pragueVisibilitySpin->setRange(20.0, 131.8);
+    m_pragueVisibilitySpin->setDecimals(1);
+    m_pragueVisibilitySpin->setSingleStep(1.0);
+    m_pragueVisibilitySpin->setValue(
+        static_cast<double>(quantiloom::PragueSkyParams{}.visibilityKm));
+    m_pragueVisibilitySpin->setSuffix(QStringLiteral(" km"));   // unit symbol, not translated
+    m_pragueVisibilitySpin->setKeyboardTracking(false);
+    connect(m_pragueVisibilitySpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &LightingPanel::onPragueSkyEdited);
+    m_pragueVisibilityCaption = new QLabel(m_pragueGroup);
+    pragueLayout->addRow(m_pragueVisibilityCaption, m_pragueVisibilitySpin);
+
+    // "Auto" is a negative value in PragueSkyParams; here it is a box, so the
+    // spin box keeps the last explicit value to return to when it is cleared.
+    m_pragueAltitudeAutoCheck = new QCheckBox(m_pragueGroup);
+    m_pragueAltitudeAutoCheck->setChecked(true);
+    connect(m_pragueAltitudeAutoCheck, &QCheckBox::toggled,
+            this, &LightingPanel::onPragueSkyEdited);
+    pragueLayout->addRow(m_pragueAltitudeAutoCheck);
+
+    m_pragueAltitudeSpin = new QDoubleSpinBox(m_pragueGroup);
+    m_pragueAltitudeSpin->setRange(0.0, 15000.0);
+    m_pragueAltitudeSpin->setDecimals(1);
+    m_pragueAltitudeSpin->setSingleStep(10.0);
+    m_pragueAltitudeSpin->setSuffix(QStringLiteral(" m"));   // unit symbol, not translated
+    m_pragueAltitudeSpin->setKeyboardTracking(false);
+    connect(m_pragueAltitudeSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &LightingPanel::onPragueSkyEdited);
+    m_pragueAltitudeCaption = new QLabel(m_pragueGroup);
+    pragueLayout->addRow(m_pragueAltitudeCaption, m_pragueAltitudeSpin);
+
+    m_pragueAlbedoAutoCheck = new QCheckBox(m_pragueGroup);
+    m_pragueAlbedoAutoCheck->setChecked(true);
+    connect(m_pragueAlbedoAutoCheck, &QCheckBox::toggled,
+            this, &LightingPanel::onPragueSkyEdited);
+    pragueLayout->addRow(m_pragueAlbedoAutoCheck);
+
+    m_pragueAlbedoSpin = new QDoubleSpinBox(m_pragueGroup);
+    m_pragueAlbedoSpin->setRange(0.0, 1.0);
+    m_pragueAlbedoSpin->setDecimals(3);
+    m_pragueAlbedoSpin->setSingleStep(0.01);
+    m_pragueAlbedoSpin->setValue(0.15);
+    m_pragueAlbedoSpin->setKeyboardTracking(false);
+    connect(m_pragueAlbedoSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged),
+            this, &LightingPanel::onPragueSkyEdited);
+    m_pragueAlbedoCaption = new QLabel(m_pragueGroup);
+    pragueLayout->addRow(m_pragueAlbedoCaption, m_pragueAlbedoSpin);
+
+    // What the model is, where it applies, what overrides it, and where the
+    // file comes from -- the last because the dataset is not shipped, and a
+    // Prague sky with nothing to read falls back to isotropic with only a log
+    // line to say so.
+    m_pragueHint = new QLabel(m_pragueGroup);
+    m_pragueHint->setWordWrap(true);
+    bindStyle([this] { uistyle::applyHintStyle(m_pragueHint); });
+    pragueLayout->addRow(m_pragueHint);
+
+    skyDistLayout->addRow(m_pragueGroup);
+    updatePragueWidgets();
 
     mainLayout->addWidget(m_skyDistGroup);
     mainLayout->addStretch();
@@ -837,12 +925,45 @@ void LightingPanel::retranslateUi() {
     m_skyDistCaption->setText(tr("Model:"));
     m_skyDistCombo->setItemText(0, tr("Isotropic"));
     m_skyDistCombo->setItemText(1, tr("Hosek-Wilkie"));
+    m_skyDistCombo->setItemText(2, tr("Prague (2021)"));
     m_skyDistCombo->setToolTip(
-        tr("How the sky's light is spread over the dome without the NN atmosphere, in the "
-           "visible bands. The horizontal sky irradiance is unchanged; only its "
-           "distribution is. With the NN atmosphere on, its own sky is used instead."));
+        tr("The sky without the NN atmosphere. Isotropic spreads the sky's light evenly "
+           "over the dome. Hosek-Wilkie gives the same horizontal irradiance the shape of a "
+           "clear sky, in the visible bands. Prague (2021) is an atmosphere of its own, read "
+           "from a dataset file: sky radiance, sun and view-path transmittance, in every "
+           "band the dataset covers. With the NN atmosphere on, its own sky is used "
+           "instead of any of them."));
     m_turbidityCaption->setText(tr("Turbidity:"));
     m_turbiditySpin->setToolTip(tr("Haze of the Hosek-Wilkie sky, 1 (clear) to 10 (hazy)."));
+
+    m_pragueGroup->setTitle(tr("Prague Sky Model"));
+    m_pragueDatasetCaption->setText(tr("Dataset:"));
+    m_pragueDatasetEdit->setPlaceholderText(tr("Auto: search the default locations"));
+    m_pragueDatasetEdit->setToolTip(
+        tr("The Prague sky model's dataset file (.dat), downloaded from the model's GitHub "
+           "page: PragueSkyModelGround.dat covers 320-760 nm, PragueSkyModelSWIR.dat "
+           "280-2480 nm. Empty searches QUANTILOOM_PRAGUE_DATASET, then the first "
+           "PragueSkyModel*.dat under assets/sky_models."));
+    m_pragueBrowseButton->setText(tr("Browse…"));
+    m_pragueVisibilityCaption->setText(tr("Visibility:"));
+    m_pragueVisibilitySpin->setToolTip(
+        tr("Ground-level meteorological range, 20 (hazy) to 131.8 km (very clear)."));
+    m_pragueAltitudeAutoCheck->setText(tr("Observer altitude from the camera height"));
+    m_pragueAltitudeCaption->setText(tr("Observer altitude:"));
+    m_pragueAltitudeSpin->setToolTip(
+        tr("Height of the observer above the ground, 0 to 15000 m. The model's sky and "
+           "view-path attenuation are those seen from this altitude."));
+    m_pragueAlbedoAutoCheck->setText(tr("Ground albedo from the virtual ground"));
+    m_pragueAlbedoAutoCheck->setToolTip(
+        tr("The virtual ground's albedo when the ground is on, otherwise 0.15."));
+    m_pragueAlbedoCaption->setText(tr("Ground albedo:"));
+    m_pragueAlbedoSpin->setToolTip(
+        tr("Albedo of the ground the model's multiple scattering sees, 0 to 1."));
+    m_pragueHint->setText(
+        tr("Needs a dataset from the Prague sky model's GitHub page; without one the sky "
+           "stays isotropic. Applies to the visible bands with any dataset and to NIR and "
+           "SWIR with the wide-range SWIR dataset; RGB, MWIR and LWIR keep the isotropic "
+           "sky. With the NN atmosphere on, the NN sky is used instead."));
 
     updateEnvironmentDisplay();
 }
@@ -899,13 +1020,81 @@ void LightingPanel::setSkyDistribution(quantiloom::SkyDistribution distribution,
         std::max(0, m_skyDistCombo->findData(static_cast<int>(distribution))));
     m_turbiditySpin->setValue(static_cast<double>(turbidity));
     m_turbiditySpin->setEnabled(distribution == quantiloom::SkyDistribution::HosekWilkie);
+    updatePragueWidgets();
 }
 
 void LightingPanel::onSkyDistributionEdited() {
     const auto distribution =
         static_cast<quantiloom::SkyDistribution>(m_skyDistCombo->currentData().toInt());
     m_turbiditySpin->setEnabled(distribution == quantiloom::SkyDistribution::HosekWilkie);
+    updatePragueWidgets();
     emit skyDistributionChanged(distribution, static_cast<float>(m_turbiditySpin->value()));
+}
+
+quantiloom::PragueSkyParams LightingPanel::readPragueSky() const {
+    quantiloom::PragueSkyParams params;
+    params.datasetPath = m_pragueDatasetEdit->text().trimmed().toStdString();
+    params.visibilityKm = static_cast<float>(m_pragueVisibilitySpin->value());
+    params.observerAltitudeM = m_pragueAltitudeAutoCheck->isChecked()
+                                   ? -1.0f
+                                   : static_cast<float>(m_pragueAltitudeSpin->value());
+    params.groundAlbedo = m_pragueAlbedoAutoCheck->isChecked()
+                              ? -1.0f
+                              : static_cast<float>(m_pragueAlbedoSpin->value());
+    return params;
+}
+
+void LightingPanel::updatePragueWidgets() {
+    const auto distribution =
+        static_cast<quantiloom::SkyDistribution>(m_skyDistCombo->currentData().toInt());
+    m_pragueGroup->setVisible(distribution == quantiloom::SkyDistribution::Prague);
+    m_pragueAltitudeSpin->setEnabled(!m_pragueAltitudeAutoCheck->isChecked());
+    m_pragueAlbedoSpin->setEnabled(!m_pragueAlbedoAutoCheck->isChecked());
+}
+
+void LightingPanel::setPragueSky(const quantiloom::PragueSkyParams& params) {
+    {
+        const QSignalBlocker b1(m_pragueDatasetEdit);
+        const QSignalBlocker b2(m_pragueVisibilitySpin);
+        const QSignalBlocker b3(m_pragueAltitudeAutoCheck);
+        const QSignalBlocker b4(m_pragueAltitudeSpin);
+        const QSignalBlocker b5(m_pragueAlbedoAutoCheck);
+        const QSignalBlocker b6(m_pragueAlbedoSpin);
+        m_pragueDatasetEdit->setText(QString::fromStdString(params.datasetPath));
+        m_pragueVisibilitySpin->setValue(static_cast<double>(params.visibilityKm));
+        // "Auto" leaves the spin box at its last explicit value, which is what
+        // clearing the box returns to.
+        m_pragueAltitudeAutoCheck->setChecked(params.observerAltitudeM < 0.0f);
+        if (params.observerAltitudeM >= 0.0f) {
+            m_pragueAltitudeSpin->setValue(static_cast<double>(params.observerAltitudeM));
+        }
+        m_pragueAlbedoAutoCheck->setChecked(params.groundAlbedo < 0.0f);
+        if (params.groundAlbedo >= 0.0f) {
+            m_pragueAlbedoSpin->setValue(static_cast<double>(params.groundAlbedo));
+        }
+    }
+    updatePragueWidgets();
+}
+
+void LightingPanel::onPragueSkyEdited() {
+    updatePragueWidgets();
+    emit pragueSkyChanged(readPragueSky());
+}
+
+void LightingPanel::browsePragueDataset() {
+    const QString current = m_pragueDatasetEdit->text().trimmed();
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Choose Prague Sky Dataset"),
+        current.isEmpty() ? QString() : QFileInfo(current).absolutePath(),
+        tr("Prague Sky Model Datasets (*.dat);;All Files (*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    {
+        const QSignalBlocker block(m_pragueDatasetEdit);
+        m_pragueDatasetEdit->setText(path);
+    }
+    onPragueSkyEdited();
 }
 
 void LightingPanel::setEnvironmentMap(const QString& path, bool enabled) {

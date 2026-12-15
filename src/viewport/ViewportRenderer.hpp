@@ -148,6 +148,10 @@ public:
     /// Both change what every pixel holds, so both reset the accumulation.
     void setGround(const quantiloom::GroundParams& ground);
     void setSkyDistribution(quantiloom::SkyDistribution distribution, float turbidity);
+    /// The Prague sky model's dataset and inputs. Stored whatever the
+    /// distribution, so choosing Prague later finds them; the accumulation
+    /// restarts only while Prague is the sky, the one time the SDK reads them.
+    void setPragueSky(const quantiloom::PragueSkyParams& params);
     void updateMaterial(int index, const quantiloom::Material& material);
     int addComplexRefractiveIndex(const quantiloom::ComplexRefractiveIndex& cri);
 
@@ -249,6 +253,7 @@ public:
         return m_skyDistribution;
     }
     [[nodiscard]] float skyTurbidity() const { return m_skyTurbidity; }
+    [[nodiscard]] const quantiloom::PragueSkyParams& pragueSky() const { return m_pragueSky; }
     [[nodiscard]] quantiloom::SpectralMode spectralMode() const { return m_spectralMode; }
     [[nodiscard]] float wavelength() const { return m_wavelength; }
     [[nodiscard]] const quantiloom::AtmosphereNNConfig& atmosphericConfig() const {
@@ -789,6 +794,7 @@ private:
     quantiloom::GroundParams m_ground;
     quantiloom::SkyDistribution m_skyDistribution = quantiloom::SkyDistribution::Isotropic;
     float m_skyTurbidity = 3.0f;
+    quantiloom::PragueSkyParams m_pragueSky;
 
     // Atmosphere configuration (NN MODTRAN surrogate)
     quantiloom::AtmosphereNNConfig m_atmosphericConfig;  // Default: disabled

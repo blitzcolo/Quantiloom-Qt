@@ -340,6 +340,11 @@ private:
     void applySkyDistribution(quantiloom::SkyDistribution distribution, float turbidity);
     void editGround(const quantiloom::GroundParams& ground);
     void editSkyDistribution(quantiloom::SkyDistribution distribution, float turbidity);
+    /// The Prague sky model's dataset and inputs: a setting of its own, apart
+    /// from the distribution, so the panel's group, the menu's dataset entry
+    /// and ql_set_sky_distribution all land in this one dispatcher.
+    void applyPragueSky(const quantiloom::PragueSkyParams& params);
+    void editPragueSky(const quantiloom::PragueSkyParams& params);
     void applyEnvironmentMap(const QString& path, bool enabled);
     void applyAtmosphere(const quantiloom::AtmosphereNNConfig& config);
     void applySensorEnabled(bool enabled);
@@ -876,6 +881,7 @@ private:
     QAction* m_groundAction = nullptr;
     QMenu* m_skyDistributionMenu = nullptr;
     QActionGroup* m_skyDistributionGroup = nullptr;
+    QAction* m_pragueDatasetAction = nullptr;
     QAction* m_cameraSimulationAction = nullptr;
     QAction* m_thermalSolveAction = nullptr;
     QAction* m_autoExportAction = nullptr;

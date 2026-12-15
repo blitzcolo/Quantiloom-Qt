@@ -229,6 +229,10 @@ float ViewportWindow::skyTurbidity() const {
     return m_renderer ? m_renderer->skyTurbidity() : 3.0f;
 }
 
+quantiloom::PragueSkyParams ViewportWindow::pragueSky() const {
+    return m_renderer ? m_renderer->pragueSky() : quantiloom::PragueSkyParams{};
+}
+
 quantiloom::SpectralMode ViewportWindow::spectralMode() const {
     return m_renderer ? m_renderer->spectralMode() : quantiloom::SpectralMode::RGB;
 }
@@ -304,6 +308,10 @@ void ViewportWindow::setSkyDistribution(quantiloom::SkyDistribution distribution
     withRenderer([distribution, turbidity](ViewportRenderer& r) {
         r.setSkyDistribution(distribution, turbidity);
     });
+}
+
+void ViewportWindow::setPragueSky(const quantiloom::PragueSkyParams& params) {
+    withRenderer([params](ViewportRenderer& r) { r.setPragueSky(params); });
 }
 
 void ViewportWindow::updateMaterial(int index, const quantiloom::Material& material) {

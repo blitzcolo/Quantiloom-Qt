@@ -183,6 +183,9 @@ public:
      */
     void setGround(const quantiloom::GroundParams& ground);
     void setSkyDistribution(quantiloom::SkyDistribution distribution, float turbidity);
+    /// The Prague sky model's dataset and inputs, read while the distribution
+    /// is SkyDistribution::Prague (see the SDK's renderer/SkyDistribution.hpp).
+    void setPragueSky(const quantiloom::PragueSkyParams& params);
 
     /**
      * @brief Update material at specified index
@@ -290,6 +293,7 @@ public:
     quantiloom::GroundParams ground() const;
     quantiloom::SkyDistribution skyDistribution() const;
     float skyTurbidity() const;
+    quantiloom::PragueSkyParams pragueSky() const;
     quantiloom::SpectralMode spectralMode() const;
     float wavelength() const;
     quantiloom::AtmosphereNNConfig atmosphericConfig() const;

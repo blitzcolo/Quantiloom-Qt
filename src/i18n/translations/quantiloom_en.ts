@@ -1235,6 +1235,78 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Prague (2021)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sky without the NN atmosphere. Isotropic spreads the sky&apos;s light evenly over the dome. Hosek-Wilkie gives the same horizontal irradiance the shape of a clear sky, in the visible bands. Prague (2021) is an atmosphere of its own, read from a dataset file: sky radiance, sun and view-path transmittance, in every band the dataset covers. With the NN atmosphere on, its own sky is used instead of any of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prague Sky Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dataset:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto: search the default locations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Prague sky model&apos;s dataset file (.dat), downloaded from the model&apos;s GitHub page: PragueSkyModelGround.dat covers 320-760 nm, PragueSkyModelSWIR.dat 280-2480 nm. Empty searches QUANTILOOM_PRAGUE_DATASET, then the first PragueSkyModel*.dat under assets/sky_models.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Visibility:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ground-level meteorological range, 20 (hazy) to 131.8 km (very clear).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Observer altitude from the camera height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Observer altitude:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height of the observer above the ground, 0 to 15000 m. The model&apos;s sky and view-path attenuation are those seen from this altitude.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ground albedo from the virtual ground</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The virtual ground&apos;s albedo when the ground is on, otherwise 0.15.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ground albedo:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Albedo of the ground the model&apos;s multiple scattering sees, 0 to 1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs a dataset from the Prague sky model&apos;s GitHub page; without one the sky stays isotropic. Applies to the visible bands with any dataset and to NIR and SWIR with the wide-range SWIR dataset; RGB, MWIR and LWIR keep the isotropic sky. With the NN atmosphere on, the NN sky is used instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose Prague Sky Dataset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prague Sky Model Datasets (*.dat);;All Files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No map — lighting from the built-in sky</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1316,10 +1388,6 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
     </message>
     <message>
         <source>Hosek-Wilkie</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>How the sky's light is spread over the dome without the NN atmosphere, in the visible bands. The horizontal sky irradiance is unchanged; only its distribution is. With the NN atmosphere on, its own sky is used instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1739,6 +1807,22 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sky distribution: Prague (2021)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>default dataset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prague sky: %1, visibility %2 km</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prague sky</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Will export an EXR when the target is reached</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2100,6 +2184,22 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
     </message>
     <message>
         <source>Add the highlighted spectrum alongside the ones already bound, so the surface renders as a mixture of measured materials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Prague (2021)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Prague sky model: sky radiance and sun and view-path transmittance from a dataset file. With the NN atmosphere on, the NN sky is used instead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prague Sky &amp;Dataset...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the Prague sky model&apos;s dataset file (.dat), downloaded from the model&apos;s GitHub page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

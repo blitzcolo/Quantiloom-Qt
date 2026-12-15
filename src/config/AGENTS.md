@@ -53,7 +53,12 @@ Studio writes exactly what the CLI writes.
 owned by the Lighting panel. The SDK reads them on load; `collectCurrentConfig()` takes what the
 renderer runs on, and the writer emits each only when it differs from the SDK's default or the
 document spelled it out (`groundPresent`, `skyDistributionPresent`, `skyTurbidityPresent`), so a
-file that never named them does not acquire them on save.
+file that never named them does not acquire them on save. The Prague sky's four keys —
+`prague_dataset`, `prague_visibility_km`, `prague_altitude_m`, `prague_albedo` — ride along as
+one `PragueSkyParams`, whatever the distribution: the dataset only when it names a file (empty is
+the SDK's own search), the visibility when spelled out or not 59.4 (`pragueVisibilityPresent`), and
+the altitude and albedo only when not "auto", which the SDK spells as a negative value and the file
+as the key's absence.
 
 `scene.vertex_colors` is in this group too, owned by the Render panel's Scene combo.
 The panel is seeded from what the SDK read (`Scene::vertexColors.mode`), so a value
@@ -84,7 +89,7 @@ a named override winning over the material it names.
 
 **Save As rebases every relative path.** `exportConfig()` rewrites the scene, the
 solar LUT, the environment map, the basis and materials JSON, the thermal forcing
-file, the spectral curves and the refractive-index files from the document's base
+file, the Prague sky dataset, the spectral curves and the refractive-index files from the document's base
 directory onto the destination's, so a Save As into another directory still resolves.
 Writes go through `QSaveFile`, so a failed save does not leave a truncated document
 behind.

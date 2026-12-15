@@ -1445,8 +1445,80 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
         <translation>Hosek-Wilkie</translation>
     </message>
     <message>
-        <source>How the sky's light is spread over the dome without the NN atmosphere, in the visible bands. The horizontal sky irradiance is unchanged; only its distribution is. With the NN atmosphere on, its own sky is used instead.</source>
-        <translation>未启用 NN 大气时，在可见光波段中天空光在天穹上的分布方式。水平方向的天空辐照度不变，改变的只是它的分布。启用 NN 大气时，改用其自带的天空。</translation>
+        <source>Prague (2021)</source>
+        <translation>Prague（2021）</translation>
+    </message>
+    <message>
+        <source>The sky without the NN atmosphere. Isotropic spreads the sky&apos;s light evenly over the dome. Hosek-Wilkie gives the same horizontal irradiance the shape of a clear sky, in the visible bands. Prague (2021) is an atmosphere of its own, read from a dataset file: sky radiance, sun and view-path transmittance, in every band the dataset covers. With the NN atmosphere on, its own sky is used instead of any of them.</source>
+        <translation>未启用 NN 大气时的天空。各向同性把天空光均匀地铺满天穹。Hosek-Wilkie 在可见光波段中保持水平辐照度不变，赋予它晴空的分布形状。Prague（2021）是一套独立的大气，从数据集文件读取天空辐亮度以及太阳与视线路径的透过率，适用于数据集覆盖的每个波段。启用 NN 大气时，改用其自带的天空，以上三者都不使用。</translation>
+    </message>
+    <message>
+        <source>Prague Sky Model</source>
+        <translation>Prague 天空模型</translation>
+    </message>
+    <message>
+        <source>Dataset:</source>
+        <translation>数据集：</translation>
+    </message>
+    <message>
+        <source>Auto: search the default locations</source>
+        <translation>自动：在默认位置查找</translation>
+    </message>
+    <message>
+        <source>The Prague sky model&apos;s dataset file (.dat), downloaded from the model&apos;s GitHub page: PragueSkyModelGround.dat covers 320-760 nm, PragueSkyModelSWIR.dat 280-2480 nm. Empty searches QUANTILOOM_PRAGUE_DATASET, then the first PragueSkyModel*.dat under assets/sky_models.</source>
+        <translation>Prague 天空模型的数据集文件（.dat），从该模型的 GitHub 页面下载：PragueSkyModelGround.dat 覆盖 320-760 nm，PragueSkyModelSWIR.dat 覆盖 280-2480 nm。留空时先查找 QUANTILOOM_PRAGUE_DATASET，再查找 assets/sky_models 下的第一个 PragueSkyModel*.dat。</translation>
+    </message>
+    <message>
+        <source>Visibility:</source>
+        <translation>能见度：</translation>
+    </message>
+    <message>
+        <source>Ground-level meteorological range, 20 (hazy) to 131.8 km (very clear).</source>
+        <translation>地面气象视距，20（有霾）到 131.8 km（非常晴朗）。</translation>
+    </message>
+    <message>
+        <source>Observer altitude from the camera height</source>
+        <translation>观测高度取自相机高度</translation>
+    </message>
+    <message>
+        <source>Observer altitude:</source>
+        <translation>观测高度：</translation>
+    </message>
+    <message>
+        <source>Height of the observer above the ground, 0 to 15000 m. The model&apos;s sky and view-path attenuation are those seen from this altitude.</source>
+        <translation>观测者离地高度，0 到 15000 m。模型给出的天空与视线路径衰减，都是从这一高度看到的。</translation>
+    </message>
+    <message>
+        <source>Ground albedo from the virtual ground</source>
+        <translation>地面反照率取自虚拟地面</translation>
+    </message>
+    <message>
+        <source>The virtual ground&apos;s albedo when the ground is on, otherwise 0.15.</source>
+        <translation>虚拟地面开启时取其反照率，否则为 0.15。</translation>
+    </message>
+    <message>
+        <source>Ground albedo:</source>
+        <translation>地面反照率：</translation>
+    </message>
+    <message>
+        <source>Albedo of the ground the model&apos;s multiple scattering sees, 0 to 1.</source>
+        <translation>模型的多次散射所见地面的反照率，0 到 1。</translation>
+    </message>
+    <message>
+        <source>Needs a dataset from the Prague sky model&apos;s GitHub page; without one the sky stays isotropic. Applies to the visible bands with any dataset and to NIR and SWIR with the wide-range SWIR dataset; RGB, MWIR and LWIR keep the isotropic sky. With the NN atmosphere on, the NN sky is used instead.</source>
+        <translation>需要从 Prague 天空模型的 GitHub 页面获取数据集；没有数据集时天空保持各向同性。任何数据集都作用于可见光波段，宽谱段的 SWIR 数据集还作用于 NIR 和 SWIR；RGB、MWIR 和 LWIR 保持各向同性天空。启用 NN 大气时，改用 NN 大气的天空。</translation>
+    </message>
+    <message>
+        <source>Choose Prague Sky Dataset</source>
+        <translation>选择 Prague 天空数据集</translation>
+    </message>
+    <message>
+        <source>Prague Sky Model Datasets (*.dat);;All Files (*)</source>
+        <translation>Prague 天空模型数据集 (*.dat);;所有文件 (*)</translation>
+    </message>
+    <message>
+        <source>How the sky&apos;s light is spread over the dome without the NN atmosphere, in the visible bands. The horizontal sky irradiance is unchanged; only its distribution is. With the NN atmosphere on, its own sky is used instead.</source>
+        <translation type="vanished">未启用 NN 大气时，在可见光波段中天空光在天穹上的分布方式。水平方向的天空辐照度不变，改变的只是它的分布。启用 NN 大气时，改用其自带的天空。</translation>
     </message>
     <message>
         <source>Turbidity:</source>
@@ -1758,6 +1830,22 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
     <message>
         <source>Target samples: %1</source>
         <translation>目标采样数：%1</translation>
+    </message>
+    <message>
+        <source>Sky distribution: Prague (2021)</source>
+        <translation>天空分布：Prague（2021）</translation>
+    </message>
+    <message>
+        <source>default dataset</source>
+        <translation>默认数据集</translation>
+    </message>
+    <message>
+        <source>Prague sky: %1, visibility %2 km</source>
+        <translation>Prague 天空：%1，能见度 %2 km</translation>
+    </message>
+    <message>
+        <source>Prague sky</source>
+        <translation>Prague 天空</translation>
     </message>
     <message>
         <source>Illuminant: RGB radiance only</source>
@@ -2276,6 +2364,22 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
     <message>
         <source>Add the highlighted spectrum alongside the ones already bound, so the surface renders as a mixture of measured materials</source>
         <translation>在已绑定的光谱之外再加上高亮的这条，使表面渲染为多种实测材质的混合</translation>
+    </message>
+    <message>
+        <source>&amp;Prague (2021)</source>
+        <translation>Prague（2021）(&amp;P)</translation>
+    </message>
+    <message>
+        <source>The Prague sky model: sky radiance and sun and view-path transmittance from a dataset file. With the NN atmosphere on, the NN sky is used instead</source>
+        <translation>Prague 天空模型：从数据集文件读取天空辐亮度以及太阳与视线路径的透过率。启用 NN 大气时，改用 NN 大气的天空</translation>
+    </message>
+    <message>
+        <source>Prague Sky &amp;Dataset...</source>
+        <translation>Prague 天空数据集(&amp;D)……</translation>
+    </message>
+    <message>
+        <source>Choose the Prague sky model&apos;s dataset file (.dat), downloaded from the model&apos;s GitHub page</source>
+        <translation>选择 Prague 天空模型的数据集文件（.dat），可从该模型的 GitHub 页面下载</translation>
     </message>
     <message>
         <source>Spectral Material &amp;Generator</source>

@@ -748,7 +748,8 @@ void MainWindow::setupMenus() {
     m_skyDistributionGroup = new QActionGroup(this);
     m_skyDistributionGroup->setExclusive(true);
     for (const auto distribution : {quantiloom::SkyDistribution::Isotropic,
-                                    quantiloom::SkyDistribution::HosekWilkie}) {
+                                    quantiloom::SkyDistribution::HosekWilkie,
+                                    quantiloom::SkyDistribution::Prague}) {
         QAction* action = m_skyDistributionMenu->addAction(QString());
         action->setCheckable(true);
         action->setData(static_cast<int>(distribution));
@@ -757,6 +758,13 @@ void MainWindow::setupMenus() {
             editSkyDistribution(distribution, m_viewport->skyTurbidity());
         });
     }
+    // The Prague model's one input that is not a number: the panel's Browse
+    // button is a shortcut to this, through the same handler. Not gated on
+    // Prague being the sky, so a dataset can be chosen before switching.
+    m_skyDistributionMenu->addSeparator();
+    m_pragueDatasetAction = m_skyDistributionMenu->addAction(QString(), this, [this]() {
+        m_lightingPanel->browsePragueDataset();
+    });
     // The ticks are read from the panel when the menu opens rather than
     // pushed from every path that can change them.
     connect(m_lightingMenu, &QMenu::aboutToShow, this, [this]() {
@@ -1339,9 +1347,29 @@ void MainWindow::applySkyDistribution(quantiloom::SkyDistribution distribution,
     m_viewport->setSkyDistribution(distribution, turbidity);
     m_lightingPanel->setSkyDistribution(distribution, turbidity);
     setSceneModified(true);
-    showStatusMessage(distribution == quantiloom::SkyDistribution::HosekWilkie
-                          ? tr("Sky distribution: Hosek-Wilkie")
-                          : tr("Sky distribution: isotropic"));
+    switch (distribution) {
+    case quantiloom::SkyDistribution::HosekWilkie:
+        showStatusMessage(tr("Sky distribution: Hosek-Wilkie"));
+        break;
+    case quantiloom::SkyDistribution::Prague:
+        showStatusMessage(tr("Sky distribution: Prague (2021)"));
+        break;
+    default:
+        showStatusMessage(tr("Sky distribution: isotropic"));
+        break;
+    }
+}
+
+void MainWindow::applyPragueSky(const quantiloom::PragueSkyParams& params) {
+    m_viewport->setPragueSky(params);
+    m_lightingPanel->setPragueSky(params);
+    setSceneModified(true);
+    const QString dataset = params.datasetPath.empty()
+                                ? tr("default dataset")
+                                : QFileInfo(QString::fromStdString(params.datasetPath)).fileName();
+    showStatusMessage(tr("Prague sky: %1, visibility %2 km")
+                          .arg(dataset)
+                          .arg(static_cast<double>(params.visibilityKm), 0, 'g', 4));
 }
 
 void MainWindow::editGround(const quantiloom::GroundParams& ground) {
@@ -1359,6 +1387,12 @@ void MainWindow::editSkyDistribution(quantiloom::SkyDistribution distribution,
                        [this](const SkyDistributionSetting& v) {
                            applySkyDistribution(v.distribution, v.turbidity);
                        });
+}
+
+void MainWindow::editPragueSky(const quantiloom::PragueSkyParams& params) {
+    pushSettingCommand(CommandId::ModifyPragueSky, tr("Prague sky"),
+                       m_viewport->pragueSky(), params,
+                       [this](const quantiloom::PragueSkyParams& v) { applyPragueSky(v); });
 }
 
 void MainWindow::applyEnvironmentMap(const QString& path, bool enabled) {
@@ -2829,6 +2863,8 @@ void MainWindow::setupDockWidgets() {
             this, &MainWindow::editGround);
     connect(m_lightingPanel, &LightingPanel::skyDistributionChanged,
             this, &MainWindow::editSkyDistribution);
+    connect(m_lightingPanel, &LightingPanel::pragueSkyChanged,
+            this, &MainWindow::editPragueSky);
 
     // A slider drag applies live but enters the history once, as one entry
     // from where the drag started to where it ended. Snapshot on press,
@@ -3801,11 +3837,26 @@ void MainWindow::retranslateUi() {
         tr("A grey ground plane below the horizon, lit by the sun and sky"));
     m_skyDistributionMenu->setTitle(tr("Sky &Distribution"));
     for (QAction* action : m_skyDistributionGroup->actions()) {
-        action->setText(action->data().toInt() ==
-                                static_cast<int>(quantiloom::SkyDistribution::HosekWilkie)
-                            ? tr("&Hosek-Wilkie")
-                            : tr("&Isotropic"));
+        switch (static_cast<quantiloom::SkyDistribution>(action->data().toInt())) {
+        case quantiloom::SkyDistribution::HosekWilkie:
+            action->setText(tr("&Hosek-Wilkie"));
+            break;
+        case quantiloom::SkyDistribution::Prague:
+            action->setText(tr("&Prague (2021)"));
+            action->setToolTip(
+                tr("The Prague sky model: sky radiance and sun and view-path transmittance "
+                   "from a dataset file. With the NN atmosphere on, the NN sky is used "
+                   "instead"));
+            break;
+        default:
+            action->setText(tr("&Isotropic"));
+            break;
+        }
     }
+    m_pragueDatasetAction->setText(tr("Prague Sky &Dataset..."));
+    m_pragueDatasetAction->setToolTip(
+        tr("Choose the Prague sky model's dataset file (.dat), downloaded from the model's "
+           "GitHub page"));
     // The entries take the panel's labels when the menu opens; see setupMenus.
     m_cameraSimulationAction->setText(tr("&Camera Simulation"));
     m_cameraSimulationAction->setToolTip(
@@ -6090,6 +6141,7 @@ void MainWindow::syncPanelsFromRenderer() {
     m_lightingPanel->setGround(m_viewport->ground());
     m_lightingPanel->setSkyDistribution(m_viewport->skyDistribution(),
                                         m_viewport->skyTurbidity());
+    m_lightingPanel->setPragueSky(m_viewport->pragueSky());
 
     const auto mode = m_viewport->spectralMode();
     syncSpectralModeUi(mode);
@@ -6346,6 +6398,7 @@ void MainWindow::collectCurrentConfig(SceneConfig& config) {
     config.ground = m_viewport->ground();
     config.skyDistribution = skynames::skyDistributionName(m_viewport->skyDistribution());
     config.skyTurbidity = m_viewport->skyTurbidity();
+    config.pragueSky = m_viewport->pragueSky();
 
     // "None" in a spectral mode is the sun and sky switched off, and the
     // lighting panel shows both at 0. The file says the same, so it renders

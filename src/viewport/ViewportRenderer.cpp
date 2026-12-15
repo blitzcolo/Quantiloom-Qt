@@ -865,7 +865,7 @@ void ViewportRenderer::loadScene(const QString& filePath, bool adoptSceneCamera)
         [&result, usd, path = filePath.toStdString(),
          lighting = m_hasLightingParams ? std::optional(m_lightingParams) : std::nullopt,
          ground = m_ground, skyDistribution = m_skyDistribution,
-         skyTurbidity = m_skyTurbidity,
+         skyTurbidity = m_skyTurbidity, pragueSky = m_pragueSky,
          mode = m_spectralMode, debugView = m_debugMode, spp = m_targetSPP,
          seed = m_samplingSeed, wavelengthNm = m_wavelength](quantiloom::ExternalRenderContext& context) {
             result = usd ? context.LoadSceneFromUsd(path) : context.LoadSceneFromGltf(path);
@@ -877,6 +877,9 @@ void ViewportRenderer::loadScene(const QString& filePath, bool adoptSceneCamera)
                 context.SetLightingParams(*lighting);
             }
             context.SetGround(ground);
+            // The Prague inputs before the distribution, so a Prague sky is
+            // built once, from the right dataset, rather than twice.
+            context.SetPragueSky(pragueSky);
             context.SetSkyDistribution(skyDistribution, skyTurbidity);
             context.SetSpectralMode(mode);
             context.SetDebugMode(debugView);
@@ -1063,6 +1066,7 @@ bool ViewportRenderer::applyConfigToContext(bool isFreshOpen) {
         m_ground = m_renderContext->GetGround();
         m_skyDistribution = m_renderContext->GetSkyDistribution();
         m_skyTurbidity = m_renderContext->GetSkyTurbidity();
+        m_pragueSky = m_renderContext->GetPragueSky();
         m_spectralMode = m_renderContext->GetSpectralMode();
         m_wavelength = m_renderContext->GetWavelength();
         m_targetSPP = m_renderContext->GetSPP();
@@ -1103,6 +1107,7 @@ bool ViewportRenderer::applyConfigToContext(bool isFreshOpen) {
             m_renderContext->SetLightingParams(m_lightingParams);
         }
         m_renderContext->SetGround(m_ground);
+        m_renderContext->SetPragueSky(m_pragueSky);
         m_renderContext->SetSkyDistribution(m_skyDistribution, m_skyTurbidity);
         m_renderContext->SetSpectralMode(m_spectralMode);
         m_renderContext->SetWavelength(m_wavelength);
@@ -1448,6 +1453,19 @@ void ViewportRenderer::setSkyDistribution(quantiloom::SkyDistribution distributi
     if (m_renderContext) {
         m_renderContext->SetSkyDistribution(distribution, turbidity);
         resetAccumulation();
+    }
+}
+
+void ViewportRenderer::setPragueSky(const quantiloom::PragueSkyParams& params) {
+    m_pragueSky = params;  // Store for restore
+    if (m_renderContext) {
+        m_renderContext->SetPragueSky(params);
+        // The SDK reads these only while Prague is the sky; under another
+        // distribution the image does not change, and restarting it would
+        // throw away samples for nothing.
+        if (m_skyDistribution == quantiloom::SkyDistribution::Prague) {
+            resetAccumulation();
+        }
     }
 }
 

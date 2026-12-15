@@ -167,6 +167,26 @@ QJsonObject WriteGround(const quantiloom::GroundParams& ground) {
     return out;
 }
 
+/// The Prague sky's inputs as ql_set_sky_distribution and ql_get_status report
+/// them. Altitude and albedo are the word "auto" while negative, the spelling
+/// the tool accepts back; the dataset is "" for the SDK's default search.
+QJsonObject WritePragueSky(const quantiloom::PragueSkyParams& params) {
+    QJsonObject out;
+    out["dataset"] = QString::fromStdString(params.datasetPath);
+    out["visibility_km"] = static_cast<double>(params.visibilityKm);
+    if (params.observerAltitudeM < 0.0f) {
+        out["altitude_m"] = QStringLiteral("auto");
+    } else {
+        out["altitude_m"] = static_cast<double>(params.observerAltitudeM);
+    }
+    if (params.groundAlbedo < 0.0f) {
+        out["albedo"] = QStringLiteral("auto");
+    } else {
+        out["albedo"] = static_cast<double>(params.groundAlbedo);
+    }
+    return out;
+}
+
 QJsonArray WriteVec3(const glm::vec3& v) {
     return QJsonArray{v.x, v.y, v.z};
 }
@@ -300,6 +320,16 @@ struct ThermalToolState {
         return enabled == other.enabled && time_h == other.time_h &&
                settingsEqual(params, other.params);
     }
+};
+
+/// The sky as ql_set_sky_distribution edits it: the distribution and its
+/// turbidity, and the Prague model's inputs. Two settings in the shell (each
+/// has its own dispatcher and its own panel signal), one value here, so a call
+/// that picks Prague and its dataset together is one history entry.
+struct SkyToolState {
+    SkyDistributionSetting sky;
+    quantiloom::PragueSkyParams prague;
+    bool operator==(const SkyToolState&) const = default;
 };
 
 /// What both thermal tools return: what was asked for, and what the solver did
@@ -570,6 +600,11 @@ void MainWindow::registerMcpTools() {
             out["sky_distribution"] =
                 skynames::skyDistributionName(m_viewport->skyDistribution());
             out["sky_turbidity"] = static_cast<double>(m_viewport->skyTurbidity());
+            // Only while Prague is the sky: under the other two the SDK does
+            // not read them, and reporting them would suggest it did.
+            if (m_viewport->skyDistribution() == quantiloom::SkyDistribution::Prague) {
+                out["prague"] = WritePragueSky(m_viewport->pragueSky());
+            }
             return Json(out);
         };
         add(tool);
@@ -1270,21 +1305,42 @@ void MainWindow::registerMcpTools() {
         mcp::ToolDef tool;
         tool.name = "ql_set_sky_distribution";
         tool.description =
-            "How the sky's light is spread over the dome when the NN atmosphere is off. Give "
-            "any subset.\n"
+            "The sky when the NN atmosphere is off. Give any subset; what is left out keeps its "
+            "current value.\n"
             "\n"
             "'isotropic' is one colour everywhere. 'hosek_wilkie' is the analytic daylight "
             "model: brighter toward the sun and the horizon, bluer at the zenith, scaled so the "
-            "horizontal sky irradiance is unchanged. It applies to the visible bands only; with "
-            "the NN atmosphere on, the atmosphere's own sky is used instead. turbidity is the "
-            "model's haze, 1 (clear) to 10.\n"
+            "horizontal sky irradiance is unchanged. It applies to the visible bands only. "
+            "turbidity is its haze, 1 (clear) to 10.\n"
             "\n"
-            "Undoable. Resets accumulation. The result is the model as applied.";
+            "'prague' is the Prague sky model (Wilkie et al. 2021, Vevoda et al. 2022): an "
+            "atmosphere of its own rather than a shape over the solar file's sky, giving the "
+            "sky's absolute radiance and the sun's and the view path's transmittance -- the same "
+            "tables the NN atmosphere fills, so the two can be compared on one scene. It needs "
+            "a dataset file from the model's GitHub page: dataset is its path (\"\" searches "
+            "QUANTILOOM_PRAGUE_DATASET, then assets/sky_models); without one the sky stays "
+            "isotropic. It applies in every band the dataset covers -- the visible with any "
+            "dataset, NIR and SWIR with the wide-range SWIR one; RGB, MWIR and LWIR keep the "
+            "isotropic sky. visibility_km is the ground-level meteorological range, 20 to 131.8. "
+            "altitude_m is the observer's height above the ground, 0 to 15000, or 'auto' (or "
+            "any negative number) for the camera's height. albedo is the ground albedo the "
+            "model's multiple scattering sees, 0 to 1, or 'auto' (or negative) for the virtual "
+            "ground's albedo when it is on, else 0.15. These four can be set while another "
+            "distribution is in force; they are read once 'prague' is.\n"
+            "\n"
+            "With the NN atmosphere on, the atmosphere's own sky is used instead of any of "
+            "these.\n"
+            "\n"
+            "Undoable, as one step. Resets accumulation. The result is the sky as applied.";
         tool.inputSchemaJson = R"({
   "type": "object",
   "properties": {
-    "distribution": {"type": "string", "enum": ["isotropic", "hosek_wilkie"]},
-    "turbidity": {"type": "number", "minimum": 1, "maximum": 10}
+    "distribution": {"type": "string", "enum": ["isotropic", "hosek_wilkie", "prague"]},
+    "turbidity": {"type": "number", "minimum": 1, "maximum": 10},
+    "dataset": {"type": "string", "description": "Prague dataset (.dat) path; empty for the default search."},
+    "visibility_km": {"type": "number", "minimum": 20, "maximum": 131.8},
+    "altitude_m": {"description": "Prague observer altitude in metres (0-15000), or 'auto' / a negative number for the camera's height."},
+    "albedo": {"description": "Prague ground albedo (0-1), or 'auto' / a negative number for the virtual ground's albedo or 0.15."}
   }
 })";
         tool.handler = [this](const quantiloom::String& argumentsJson) {
@@ -1294,13 +1350,18 @@ void MainWindow::registerMcpTools() {
                 return error;
             }
 
-            quantiloom::SkyDistribution distribution = m_viewport->skyDistribution();
-            float turbidity = m_viewport->skyTurbidity();
+            const SkyToolState before{
+                SkyDistributionSetting{m_viewport->skyDistribution(), m_viewport->skyTurbidity()},
+                m_viewport->pragueSky()};
+            SkyToolState after = before;
+            quantiloom::SkyDistribution& distribution = after.sky.distribution;
+            float& turbidity = after.sky.turbidity;
             if (args.contains(QStringLiteral("distribution"))) {
                 const QString name = args.value(QStringLiteral("distribution")).toString();
-                if (name != QLatin1String("isotropic") && name != QLatin1String("hosek_wilkie")) {
+                if (name != QLatin1String("isotropic") && name != QLatin1String("hosek_wilkie") &&
+                    name != QLatin1String("prague")) {
                     return mcp::ToolResult::Error(
-                        "distribution must be 'isotropic' or 'hosek_wilkie'");
+                        "distribution must be 'isotropic', 'hosek_wilkie' or 'prague'");
                 }
                 distribution = skynames::skyDistributionFromName(name);
             }
@@ -1312,12 +1373,59 @@ void MainWindow::registerMcpTools() {
                 }
                 turbidity = static_cast<float>(value.toDouble());
             }
+            if (args.contains(QStringLiteral("dataset"))) {
+                after.prague.datasetPath =
+                    args.value(QStringLiteral("dataset")).toString().trimmed().toStdString();
+            }
+            if (args.contains(QStringLiteral("visibility_km"))) {
+                after.prague.visibilityKm =
+                    static_cast<float>(args.value(QStringLiteral("visibility_km")).toDouble());
+            }
+            // A number in range, or "auto" -- which PragueSkyParams spells as
+            // any negative value, so a negative number is accepted as "auto" too.
+            const auto readAuto = [&args](const char* key, double high, float& field,
+                                          mcp::ToolResult& failure) {
+                const QString name = QString::fromLatin1(key);
+                if (!args.contains(name)) return true;
+                const QJsonValue value = args.value(name);
+                if (value.isString() && value.toString() == QLatin1String("auto")) {
+                    field = -1.0f;
+                    return true;
+                }
+                if (!value.isDouble() || !std::isfinite(value.toDouble()) ||
+                    value.toDouble() > high) {
+                    failure = mcp::ToolResult::Error(
+                        std::string(key) + " must be 'auto', a negative number (auto) or a "
+                        "number up to " + std::to_string(high));
+                    return false;
+                }
+                field = value.toDouble() < 0.0 ? -1.0f : static_cast<float>(value.toDouble());
+                return true;
+            };
+            if (!readAuto("altitude_m", 15000.0, after.prague.observerAltitudeM, error) ||
+                !readAuto("albedo", 1.0, after.prague.groundAlbedo, error)) {
+                return error;
+            }
 
-            editSkyDistribution(distribution, turbidity);
+            // Through the history, like every other route into these settings:
+            // one entry for the call, through the two dispatchers the panel
+            // and the menu use. The Prague inputs first, so switching to
+            // Prague with a new dataset builds the sky once, from that dataset.
+            pushSettingCommand(CommandId::ModifySkyDistribution, tr("Sky distribution"), before,
+                               after, [this](const SkyToolState& v) {
+                                   if (!(v.prague == m_viewport->pragueSky())) {
+                                       applyPragueSky(v.prague);
+                                   }
+                                   if (v.sky.distribution != m_viewport->skyDistribution() ||
+                                       v.sky.turbidity != m_viewport->skyTurbidity()) {
+                                       applySkyDistribution(v.sky.distribution, v.sky.turbidity);
+                                   }
+                               });
 
             QJsonObject out;
             out["distribution"] = skynames::skyDistributionName(m_viewport->skyDistribution());
             out["turbidity"] = static_cast<double>(m_viewport->skyTurbidity());
+            out["prague"] = WritePragueSky(m_viewport->pragueSky());
             return Json(out);
         };
         add(tool);

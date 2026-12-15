@@ -62,6 +62,8 @@ enum class CommandId {
     // The virtual ground and the sky's directional model.
     ModifyGround = 19,
     ModifySkyDistribution = 20,
+    // The Prague sky model's dataset, visibility, altitude and albedo.
+    ModifyPragueSky = 21,
 };
 
 /**

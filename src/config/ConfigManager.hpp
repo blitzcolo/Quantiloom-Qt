@@ -20,6 +20,7 @@ class QTextStream;
 #include <glm/glm.hpp>
 #include <renderer/GroundParams.hpp>
 #include <renderer/LightingParams.hpp>
+#include <renderer/SkyDistribution.hpp>
 #include <postprocess/CameraPipeline.hpp>
 #include <postprocess/Thermography.hpp>
 
@@ -330,8 +331,8 @@ struct SceneConfig {
 
     /// [ground] -- the virtual ground below the horizon, and
     /// lighting.sky_distribution / lighting.sky_turbidity -- the sky's
-    /// directional model ("isotropic" or "hosek_wilkie", the same words the MCP
-    /// tools use; see SkyNames.hpp). The SDK reads them on load, so these hold
+    /// directional model ("isotropic", "hosek_wilkie" or "prague", the same
+    /// words the MCP tools use; see SkyNames.hpp). The SDK reads them on load, so these hold
     /// what the renderer runs on at save time. Each is written only when it
     /// differs from the SDK's default or the document spelled it out, so a
     /// file that never named either does not acquire them.
@@ -341,6 +342,16 @@ struct SceneConfig {
     bool skyDistributionPresent = false;
     float skyTurbidity = 3.0f;
     bool skyTurbidityPresent = false;
+    /// lighting.prague_dataset / prague_visibility_km / prague_altitude_m /
+    /// prague_albedo -- the Prague sky model's inputs (PragueSkyParams), read
+    /// by the SDK only while sky_distribution is "prague", and held here as the
+    /// renderer has them at save time. The dataset is a path like the other
+    /// paths in the file, so a Save As rebases it; empty means the SDK's own
+    /// search (QUANTILOOM_PRAGUE_DATASET, then the resource root). Altitude and
+    /// albedo are negative for "auto", which is written as the key's absence:
+    /// the camera's height, and the virtual ground's albedo or 0.15.
+    quantiloom::PragueSkyParams pragueSky;
+    bool pragueVisibilityPresent = false;
 
     // [atmosphere]
     QString atmosphericPreset = "disabled";  // Preset name

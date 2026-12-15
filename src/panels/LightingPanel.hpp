@@ -26,6 +26,7 @@ QT_BEGIN_NAMESPACE
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QLineEdit;
 class QPushButton;
 class QSlider;
 class QLabel;
@@ -62,6 +63,9 @@ public:
     /// document back into the panel never reads as an edit.
     void setGround(const quantiloom::GroundParams& ground);
     void setSkyDistribution(quantiloom::SkyDistribution distribution, float turbidity);
+    /// The Prague sky's dataset and inputs, as the renderer has them. Pure in
+    /// the same way. Negative altitude or albedo is "auto" and ticks its box.
+    void setPragueSky(const quantiloom::PragueSkyParams& params);
 
     /**
      * @struct IlluminantChoice
@@ -133,6 +137,10 @@ signals:
     /// the shell wraps it in one undo entry.
     void groundChanged(const quantiloom::GroundParams& ground);
     void skyDistributionChanged(quantiloom::SkyDistribution distribution, float turbidity);
+    /// The Prague group was edited: one whole PragueSkyParams, one undo entry.
+    /// A setting of its own rather than part of the distribution, so choosing a
+    /// dataset or a visibility with another sky in force is not a sky change.
+    void pragueSkyChanged(const quantiloom::PragueSkyParams& params);
 
     /// A slider drag began and ended. The shell snapshots on the first and
     /// pushes one undo entry on the second, so a drag is one step rather than
@@ -161,6 +169,7 @@ private slots:
     void onEnvironmentEnabledToggled(bool enabled);
     void onGroundEdited();
     void onSkyDistributionEdited();
+    void onPragueSkyEdited();
 
 public slots:
     /// The Render ▸ Lighting entries. Each does exactly what its widget does,
@@ -170,6 +179,9 @@ public slots:
     void requestEnvironmentEnabled(bool enabled);
     /// "none", "equal_energy", "astm" or "file"; "file" asks for the file.
     void requestIlluminantKind(const QString& kind);
+    /// Lighting ▸ Sky Distribution ▸ Prague Sky Dataset..., and the group's
+    /// Browse button: pick a .dat and apply it as one Prague edit.
+    void browsePragueDataset();
 
 public:
     [[nodiscard]] bool environmentEnabled() const { return m_environmentEnabled; }
@@ -232,6 +244,10 @@ private:
     /// height only when it is not "auto".
     void updateGroundWidgets();
     [[nodiscard]] quantiloom::GroundParams readGround() const;
+    /// The Prague group shows only while Prague is the chosen sky, and each
+    /// value is live only when its "auto" box is clear.
+    void updatePragueWidgets();
+    [[nodiscard]] quantiloom::PragueSkyParams readPragueSky() const;
 
     // Sun angles (degrees)
     float m_sunAzimuth = 180.0f;    // 0 = North, 90 = East, 180 = South
@@ -301,6 +317,21 @@ private:
     QLabel* m_skyDistCaption = nullptr;
     QDoubleSpinBox* m_turbiditySpin = nullptr;
     QLabel* m_turbidityCaption = nullptr;
+
+    // Prague sky model (shown while it is the chosen sky)
+    QGroupBox* m_pragueGroup = nullptr;
+    QLabel* m_pragueDatasetCaption = nullptr;
+    QLineEdit* m_pragueDatasetEdit = nullptr;
+    QPushButton* m_pragueBrowseButton = nullptr;
+    QLabel* m_pragueVisibilityCaption = nullptr;
+    QDoubleSpinBox* m_pragueVisibilitySpin = nullptr;
+    QCheckBox* m_pragueAltitudeAutoCheck = nullptr;
+    QLabel* m_pragueAltitudeCaption = nullptr;
+    QDoubleSpinBox* m_pragueAltitudeSpin = nullptr;
+    QCheckBox* m_pragueAlbedoAutoCheck = nullptr;
+    QLabel* m_pragueAlbedoCaption = nullptr;
+    QDoubleSpinBox* m_pragueAlbedoSpin = nullptr;
+    QLabel* m_pragueHint = nullptr;
 
     // Illuminant
     IlluminantChoice m_illuminant;

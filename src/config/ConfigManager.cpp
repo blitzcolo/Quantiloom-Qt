@@ -792,6 +792,11 @@ void ConfigManager::extractQuantitativeSpectral(const quantiloom::Config& config
     out.groundPresent = config.HasSection("ground");
     out.skyDistributionPresent = config.Has("lighting.sky_distribution");
     out.skyTurbidityPresent = config.Has("lighting.sky_turbidity");
+    // The Prague keys likewise: the SDK resolves them and the shell reads the
+    // result back from the renderer. Only the visibility needs its presence
+    // remembered -- the dataset, the altitude and the albedo say "absent"
+    // through their own values (empty, negative).
+    out.pragueVisibilityPresent = config.Has("lighting.prague_visibility_km");
 
     // [spectral] NMF basis.
     out.basisFile = QString::fromStdString(config.GetString("spectral.basis_file", ""));
@@ -864,6 +869,11 @@ bool ConfigManager::exportConfig(const QString& filePath, const SceneConfig& con
     rebase(output.basisFile);
     rebase(output.materialsJson);
     rebase(output.thermalForcingFile);
+    {
+        QString dataset = QString::fromStdString(output.pragueSky.datasetPath);
+        rebase(dataset);
+        output.pragueSky.datasetPath = dataset.toStdString();
+    }
     // [[models]] is carried as text, so the structured fields above never saw its
     // paths. A save beside the document leaves the block byte-for-byte alone.
     if (QDir::cleanPath(destination.absolutePath()) != QDir::cleanPath(QDir(config.baseDir).absolutePath())) {
@@ -1162,6 +1172,26 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
     }
     if (config.skyTurbidityPresent || config.skyTurbidity != 3.0f) {
         out << "sky_turbidity = " << config.skyTurbidity << "\n";
+    }
+    // The Prague sky's inputs, each only when the document named it or it
+    // differs from the SDK's default -- written whatever the distribution, so
+    // switching the sky away from Prague and back does not lose them. A
+    // negative altitude or albedo is "auto", which the file says by leaving
+    // the key out.
+    const quantiloom::PragueSkyParams defaultPrague;
+    if (!config.pragueSky.datasetPath.empty()) {
+        out << "prague_dataset = "
+            << tomlQuoted(QString::fromStdString(config.pragueSky.datasetPath)) << "\n";
+    }
+    if (config.pragueVisibilityPresent ||
+        config.pragueSky.visibilityKm != defaultPrague.visibilityKm) {
+        out << "prague_visibility_km = " << config.pragueSky.visibilityKm << "\n";
+    }
+    if (config.pragueSky.observerAltitudeM >= 0.0f) {
+        out << "prague_altitude_m = " << config.pragueSky.observerAltitudeM << "\n";
+    }
+    if (config.pragueSky.groundAlbedo >= 0.0f) {
+        out << "prague_albedo = " << config.pragueSky.groundAlbedo << "\n";
     }
     out << "\n";
 
