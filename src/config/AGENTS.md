@@ -105,9 +105,10 @@ directory onto the destination's, so a Save As into another directory still reso
 Writes go through `QSaveFile`, so a failed save does not leave a truncated document
 behind.
 
-The carried `[[models]]` text is rebased too, key-aware: `file` of each entry and
-`keys_file` of its motion table, edited in place so the rest of the block stays as the SDK
-wrote it. A save into the document's own directory leaves the block byte-identical.
+The carried `[[models]]` and `[[volumes]]` text is rebased too, key-aware: `file` of each
+model and `keys_file` of its motion table; `file` and `water_refractive_index` of each
+volume and `refractive_index` of its `[[volumes.components]]` -- edited in place so the rest
+of the block stays as the SDK wrote it. A save into the document's own directory leaves the block byte-identical.
 `[dataset]` has no path-valued keys, so it needs nothing.
 
 ### The clock and the models are carried, not read
@@ -136,7 +137,8 @@ because it would be wrong at every other tick. For a node with no trajectory the
 the same matrix.
 
 `[dataset]` is carried as text the same way `[timeline]` is, because the SDK owns its
-meaning too.
+meaning too. So is `[[volumes]]`: a medium's optics are Mie sums over its particles, which
+the SDK computes, and nothing here edits them.
 
 ### The quantitative spectral sections
 

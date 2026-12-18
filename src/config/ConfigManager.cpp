@@ -61,20 +61,26 @@ QString tomlQuoted(const QString& s) {
 
 namespace {
 
-// Rewrites the two path-valued keys of a carried [[models]] block through
-// `rebase`: `file` of a [[models]] entry and `keys_file` of its motion
-// table (a [models.motion] section or an inline motion = { ... }). Those are
-// the keys ConfigResolve.cpp and MotionSpec.cpp resolve against the config's
-// directory; nothing else in the block is a path. The text is edited in place,
-// line by line, so everything else the SDK serialised stays as it was, and a
-// value that rebase leaves unchanged is not touched at all.
-QString rebaseModelsToml(const QString& toml, const std::function<void(QString&)>& rebase) {
+// Rewrites the path-valued keys of a carried [[models]] or [[volumes]] block
+// through `rebase`: `file` of a [[models]] entry and `keys_file` of its motion
+// table (a [models.motion] section or an inline motion = { ... }); `file` and
+// `water_refractive_index` of a [[volumes]] entry and `refractive_index` of its
+// [[volumes.components]]. Those are the keys ConfigResolve.cpp and
+// MotionSpec.cpp resolve against the config's directory; nothing else in either
+// block is a path. The text is edited in place, line by line, so everything else
+// the SDK serialised stays as it was, and a value that rebase leaves unchanged
+// is not touched at all.
+QString rebaseCarriedToml(const QString& toml, const std::function<void(QString&)>& rebase) {
     static const QString kValue =
         QStringLiteral(R"re((?:"((?:[^"\\]|\\.)*)"|'([^']*)'))re");
     static const QRegularExpression fileKey(
         QStringLiteral(R"re(^(\s*file\s*=\s*))re") + kValue);
     static const QRegularExpression keysFileKey(
         QStringLiteral(R"re((?<![\w.-])(keys_file\s*=\s*))re") + kValue);
+    static const QRegularExpression waterIndexKey(
+        QStringLiteral(R"re(^(\s*water_refractive_index\s*=\s*))re") + kValue);
+    static const QRegularExpression refractiveIndexKey(
+        QStringLiteral(R"re(^(\s*refractive_index\s*=\s*))re") + kValue);
 
     const auto rewrite = [&](const QString& line, const QRegularExpression& key) {
         QString result;
@@ -99,17 +105,25 @@ QString rebaseModelsToml(const QString& toml, const std::function<void(QString&)
     QStringList lines = toml.split(QLatin1Char('\n'));
     bool inModelEntry = false;
     bool inMotionTable = false;
+    bool inVolumeEntry = false;
+    bool inVolumeComponent = false;
     for (QString& line : lines) {
         const QString head = line.trimmed();
         if (head.startsWith(QLatin1Char('['))) {
             inModelEntry = head.startsWith(QLatin1String("[[models]]"));
             inMotionTable = head.startsWith(QLatin1String("[models.motion]"));
+            inVolumeEntry = head.startsWith(QLatin1String("[[volumes]]"));
+            inVolumeComponent = head.startsWith(QLatin1String("[[volumes.components]]"));
             continue;
         }
         if (inModelEntry) {
             line = rewrite(rewrite(line, fileKey), keysFileKey);
         } else if (inMotionTable) {
             line = rewrite(line, keysFileKey);
+        } else if (inVolumeEntry) {
+            line = rewrite(rewrite(line, fileKey), waterIndexKey);
+        } else if (inVolumeComponent) {
+            line = rewrite(line, refractiveIndexKey);
         }
     }
     return lines.join(QLatin1Char('\n'));
@@ -296,6 +310,8 @@ void ConfigManager::extractSceneConfig(const quantiloom::Config& config, SceneCo
         out.models.push_back(model);
     }
     out.modelsToml = QString::fromStdString(config.ToToml("models"));
+    // [[volumes]] the same way: what a medium is made of is the SDK's to read.
+    out.volumesToml = QString::fromStdString(config.ToToml("volumes"));
 
     // [camera]
     auto camPos = config.GetArray<quantiloom::f32>("camera.position");
@@ -886,10 +902,12 @@ bool ConfigManager::exportConfig(const QString& filePath, const SceneConfig& con
         rebase(dataset);
         output.pragueSky.datasetPath = dataset.toStdString();
     }
-    // [[models]] is carried as text, so the structured fields above never saw its
-    // paths. A save beside the document leaves the block byte-for-byte alone.
+    // [[models]] and [[volumes]] are carried as text, so the structured fields
+    // above never saw their paths. A save beside the document leaves the blocks
+    // byte-for-byte alone.
     if (QDir::cleanPath(destination.absolutePath()) != QDir::cleanPath(QDir(config.baseDir).absolutePath())) {
-        output.modelsToml = rebaseModelsToml(output.modelsToml, rebase);
+        output.modelsToml = rebaseCarriedToml(output.modelsToml, rebase);
+        output.volumesToml = rebaseCarriedToml(output.volumesToml, rebase);
     }
     for (auto& path : output.spectralCurves) rebase(path);
     for (auto& path : output.refractiveIndexFiles) rebase(path);
@@ -1476,9 +1494,10 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
     // top-level scalar section above, because once an array of tables is open
     // a bare `key = value` belongs to its last element rather than to the
     // document.
-    if (!config.modelsToml.isEmpty()) {
-        out << config.modelsToml;
-        if (!config.modelsToml.endsWith('\n')) {
+    for (const QString& carried : {config.modelsToml, config.volumesToml}) {
+        if (carried.isEmpty()) continue;
+        out << carried;
+        if (!carried.endsWith('\n')) {
             out << "\n";
         }
         out << "\n";

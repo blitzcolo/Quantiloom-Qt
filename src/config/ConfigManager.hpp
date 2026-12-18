@@ -558,6 +558,11 @@ struct SceneConfig {
     /// silently deleting it. Empty when the file had no [[models]].
     QString modelsToml;
 
+    /// The `[[volumes]]` block -- the scene's smoke, cloud and fog media and
+    /// their particles -- carried the same way: the optics are the SDK's to
+    /// compute, and no widget edits them. Empty when the file had none.
+    QString volumesToml;
+
     // Config file base directory (for resolving relative paths)
     QString baseDir;
 };
