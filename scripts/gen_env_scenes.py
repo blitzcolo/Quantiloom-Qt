@@ -231,10 +231,32 @@ def compute_normals(pos, idx):
     return nrm / ln
 
 
-def grid_mesh(size, divisions, height_fn, uv_repeat):
-    n = divisions + 1
-    xs = np.linspace(-size / 2, size / 2, n, dtype=np.float32)
-    zs = np.linspace(-size / 2, size / 2, n, dtype=np.float32)
+# How far a natural terrain runs past its detailed square, in metres from the
+# centre. A camera 1.9 m up sees ground at 4 km 0.03 deg below the horizon --
+# under a pixel at any resolution these scenes render at -- and at 23 km
+# visibility about half of what reaches the camera from there is haze. Without the skirt the
+# terrain ended 60 m out and the renderer's virtual ground, a grey plane, took
+# over: a beige band between the meadow and the sky.
+TERRAIN_SKIRT_M = 4000.0
+
+
+def grid_mesh(size, divisions, height_fn, uv_repeat, skirt=0.0, skirt_rings=6):
+    """A height-field grid `size` metres square in `divisions` cells a side.
+
+    `skirt`, when larger than size / 2, continues the same surface out to that
+    half-width in `skirt_rings` rows on every side, each geometrically wider than
+    the last. The detailed square's vertices are exactly the ones it has
+    without a skirt; the texture keeps its scale across the whole of it.
+    """
+    half = size / 2
+    axis = np.linspace(-half, half, divisions + 1)
+    if skirt > half:
+        rings = half * (skirt / half) ** (np.arange(1, skirt_rings + 1) / skirt_rings)
+        axis = np.concatenate([-rings[::-1], axis, rings])
+    xs = axis.astype(np.float32)
+    zs = axis.astype(np.float32)
+    n = len(xs)
+    divisions = n - 1
     X, Z = np.meshgrid(xs, zs, indexing="xy")
     Y = height_fn(X, Z).astype(np.float32)
     pos = np.stack([X, Y, Z], axis=-1).reshape(-1, 3)
@@ -792,7 +814,8 @@ def scene_grassland():
         return h * damp * 0.9
 
     gmat = b.add_pbr_material("GrassGround", tex_kind="grass", roughness=0.9)
-    b.add_mesh_node("Ground", grid_mesh(120, 160, ground_h, uv_repeat=28), gmat)
+    b.add_mesh_node("Ground", grid_mesh(120, 160, ground_h, uv_repeat=28,
+                                         skirt=TERRAIN_SKIRT_M), gmat)
 
     b.merge_model(MODELS / "su7/source/SU7.glb", "Car", target_size=5.0,
                   size_axis="xz", position=(0.0, 0.0), yaw_deg=25,
@@ -817,7 +840,8 @@ def scene_desert():
         return dunes * damp * 0.85
 
     smat = b.add_pbr_material("DesertSand", tex_kind="sand", roughness=0.95)
-    b.add_mesh_node("Ground", grid_mesh(120, 200, ground_h, uv_repeat=48), smat)
+    b.add_mesh_node("Ground", grid_mesh(120, 200, ground_h, uv_repeat=48,
+                                         skirt=TERRAIN_SKIRT_M), smat)
 
     b.merge_model(MODELS / "su7/source/SU7.glb", "Car", target_size=5.0,
                   size_axis="xz", position=(0.0, 0.0), yaw_deg=-40,
@@ -833,7 +857,9 @@ def scene_seaside():
     b = Builder()
 
     def sig(t):
-        return 1.0 / (1.0 + np.exp(-t))
+        # exp overflows to inf out on the skirt, which is the right limit (0).
+        with np.errstate(over="ignore"):
+            return 1.0 / (1.0 + np.exp(-t))
 
     def ground_h(x, z):
         x = np.asarray(x, np.float32)
@@ -852,12 +878,14 @@ def scene_seaside():
                 0.015 * np.sin(3.6 * z + 2.9))
 
     sand = b.add_pbr_material("BeachSand", tex_kind="sand", roughness=0.9)
-    b.add_mesh_node("Ground", grid_mesh(140, 200, ground_h, uv_repeat=56), sand)
+    b.add_mesh_node("Ground", grid_mesh(140, 200, ground_h, uv_repeat=56,
+                                         skirt=TERRAIN_SKIRT_M), sand)
 
     water = b.add_pbr_material("SeaWater", base_color=[1, 1, 1, 1], metallic=0.0,
                                roughness=0.02, extensions=WATER_EXT,
                                double_sided=True)
-    b.add_mesh_node("Water", grid_mesh(140, 280, water_h, uv_repeat=1), water)
+    b.add_mesh_node("Water", grid_mesh(140, 280, water_h, uv_repeat=1,
+                                        skirt=TERRAIN_SKIRT_M), water)
 
     b.merge_model(MODELS / "su7/source/SU7.glb", "Car", target_size=5.0,
                   size_axis="xz", position=(0.0, 11.0), yaw_deg=120,
