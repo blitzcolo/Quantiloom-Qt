@@ -87,6 +87,17 @@ binding stays cleared and the singular/plural `spectral_material_ref(s)` aliases
 both appear. On load, `[material_overrides]` entries are folded into `[[materials]]`,
 a named override winning over the material it names.
 
+**`[renderer]` carries its untouched keys the same way.** `SceneConfig::rendererCarried`
+is the document's `[renderer]` table without the seven keys the writer emits from
+fields (`resolution`, `spp`, `seed`, `output`, `environment_map`,
+`environment_map_enabled`, `enable_shadow_rays`) and without `debug_mode`, which is
+session state. Everything else -- `max_path_depth`, `enable_light_sampling`,
+`texture_lod`, `radiance_terms`, `sky_visibility`, `sky_portals` -- is written back
+as the document had it, and so is any key the SDK starts reading there later: the
+whole table is carried, not a list of names, so a new key in `ConfigResolve.cpp`
+needs nothing here. Before this, `[renderer]` was regenerated from the struct alone
+and every one of those keys was dropped by a save.
+
 **Save As rebases every relative path.** `exportConfig()` rewrites the scene, the
 solar LUT, the environment map, the basis and materials JSON, the thermal forcing
 file, the Prague sky dataset, the spectral curves and the refractive-index files from the document's base

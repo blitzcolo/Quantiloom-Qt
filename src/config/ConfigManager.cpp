@@ -211,6 +211,15 @@ void ConfigManager::extractSceneConfig(const quantiloom::Config& config, SceneCo
     out.environmentMapEnabled = config.Get<bool>("renderer.environment_map_enabled", true);
     out.samplingSeed = config.Get<quantiloom::u32>(
         "renderer.seed", quantiloom::constants::DEFAULT_SAMPLING_SEED);
+    // Everything else in [renderer], carried for the writer: the keys above are
+    // written from their fields, enable_shadow_rays from the lighting below, and
+    // debug_mode is session state.
+    const auto rendererTable = config.GetTable("renderer");
+    out.rendererCarried =
+        rendererTable ? rendererTable.value().WithoutKeys(
+                            {"resolution", "spp", "seed", "output", "environment_map",
+                             "environment_map_enabled", "enable_shadow_rays", "debug_mode"})
+                      : quantiloom::Config{};
 
     // [spectral]
     std::string modeStr = config.GetString("spectral.mode", "rgb");
@@ -966,6 +975,20 @@ private:
     QTextStream& m_stream;
 };
 
+// A carried table's text, written inside [section]. Config::ToToml() emits a
+// table's subtables as [x] or [[x]]; under a section they must be [section.x]
+// or [[section.x]], or they would attach to the document instead.
+void writeNestedToml(TomlWriter& out, const QString& section, const QString& toml) {
+    for (const auto& line : toml.split('\n')) {
+        if (line.startsWith('[')) {
+            const int prefix = line.startsWith("[[") ? 2 : 1;
+            out << line.left(prefix) << section << "." << line.mid(prefix) << "\n";
+        } else {
+            out << line << "\n";
+        }
+    }
+}
+
 }  // namespace
 
 void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) {
@@ -996,6 +1019,12 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
     // Shadow ray control, written in both states: the reader defaults an absent
     // key to true, so omitting "false" turned shadows back on at the next open.
     out << "enable_shadow_rays = " << (config.lighting.enableShadowRays ? "true" : "false") << "\n";
+    // The keys Studio has no field for, as the document had them.
+    const QString carriedRenderer =
+        QString::fromStdString(config.rendererCarried.ToToml()).trimmed();
+    if (!carriedRenderer.isEmpty()) {
+        writeNestedToml(out, QStringLiteral("renderer"), carriedRenderer);
+    }
     out << "\n";
 
     // [spectral]
@@ -1439,18 +1468,7 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
                 merged = QString::fromStdString(carried.MergedWith(*edited).ToToml());
             }
             out << "[[materials]]\n";
-            // Config::ToToml() of a single material emits its subtables as
-            // [x] or [[x]]; inside a [[materials]] entry they must be
-            // [materials.x] or [[materials.x]], or the sections would attach
-            // to the document instead of to this material.
-            for (const auto& line : merged.split('\n')) {
-                if (line.startsWith('[')) {
-                    const int prefix = line.startsWith("[[") ? 2 : 1;
-                    out << line.left(prefix) << "materials." << line.mid(prefix) << "\n";
-                } else {
-                    out << line << "\n";
-                }
-            }
+            writeNestedToml(out, QStringLiteral("materials"), merged);
         }
     }
 

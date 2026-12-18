@@ -265,6 +265,14 @@ struct SceneConfig {
     /// renderer.seed -- path tracer sampling seed. Same convention as the CLI:
     /// nonzero reproduces, 0 draws a nondeterministic seed each run.
     uint32_t samplingSeed = quantiloom::constants::DEFAULT_SAMPLING_SEED;
+    /// The rest of [renderer] -- max_path_depth, enable_light_sampling,
+    /// texture_lod, radiance_terms, sky_visibility, sky_portals and whatever
+    /// the SDK reads there next -- as the document had it, written back
+    /// unread. Studio has no field for any of them and no reading of what they
+    /// mean, which is ConfigResolve's; [renderer] is regenerated from this
+    /// struct on save, so without it a key with no field was dropped from any
+    /// config Studio touched.
+    quantiloom::Config rendererCarried;
 
     // [spectral]
     quantiloom::SpectralMode spectralMode = quantiloom::SpectralMode::RGB;
