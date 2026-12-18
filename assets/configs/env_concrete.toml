@@ -72,7 +72,7 @@ fov_y = 45.0
 # ~52 deg elevation from the south-west.
 sun_direction = [-0.45, 0.79, 0.42]
 sun_radiance = [3.1, 3.05, 2.95]
-sky_radiance = [0.45, 0.55, 0.75]   # RGB mode only; the spectral modes read the LUT
+sky_radiance = [0.45, 0.55, 0.75]   # not read: solar_lut gives the colour in every mode, RGB included
 
 # ASTM G-173 solar spectrum. A spectral mode with a non-zero sun is REFUSED by
 # the CLI without this -- the sun's spectrum is user data like a reflectance

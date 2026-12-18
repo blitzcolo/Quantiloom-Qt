@@ -74,7 +74,7 @@ fov_y = 45.0
 # atmosphere derives its own sun geometry from this direction.
 sun_direction = [0.45, 0.71, 0.32]
 sun_radiance = [3.2, 3.15, 3.0]
-sky_radiance = [0.35, 0.5, 0.8]   # RGB mode only; the spectral modes read the LUT
+sky_radiance = [0.35, 0.5, 0.8]   # not read: solar_lut gives the colour in every mode, RGB included
 
 # ASTM G-173 solar spectrum. A spectral mode with a non-zero sun is REFUSED by
 # the CLI without this -- the sun's spectrum is user data like a reflectance
