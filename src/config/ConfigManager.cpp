@@ -4,6 +4,7 @@
  */
 
 #include "ConfigManager.hpp"
+#include "../ui/ModeCatalog.hpp"
 
 #include <QFile>
 #include <QDir>
@@ -240,7 +241,9 @@ void ConfigManager::extractSceneConfig(const quantiloom::Config& config, SceneCo
     out.usdPath = QString::fromStdString(config.GetString("scene.usd", ""));
     out.variant = QString::fromStdString(config.GetString("scene.variant", ""));
     out.worldUnitsToMeters = config.GetFloat("scene.world_units_to_meters", 1.0f);
-    out.vertexColors = QString::fromStdString(config.GetString("scene.vertex_colors", "auto"));
+    // The SDK's reading, so `true` and "on" are one value here as they are
+    // there; a string read would take a TOML boolean for "auto".
+    out.vertexColors = catalog::vertexColorModeId(quantiloom::ParseVertexColorMode(config));
 
     // The three USD load options. Studio has no widget for any of them and no
     // reading of what they mean -- the core decides that, in ConfigResolve and
