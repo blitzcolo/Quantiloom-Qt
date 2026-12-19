@@ -19,7 +19,7 @@
 #include "panels/SensorPanel.hpp"
 #include "panels/ThermalPanel.hpp"
 #include "panels/TimelinePanel.hpp"
-#include "panels/DisplayEnhancementPanel.hpp"
+#include "panels/DisplayMappingPanel.hpp"
 #include "panels/SpectralMaterialGenPanel.hpp"
 #include "panels/PropertiesPanel.hpp"
 #include "panels/CameraPanel.hpp"
@@ -600,10 +600,49 @@ void MainWindow::setupMenus() {
     // without hunting for the panel that owned them.
     m_debugMenu = m_viewMenu->addMenu(QString());
 
-    m_displayEnhancementAction = m_viewMenu->addAction(QString());
-    m_displayEnhancementAction->setCheckable(true);
-    connect(m_displayEnhancementAction, &QAction::triggered,
-            this, &MainWindow::applyDisplayEnhancementEnabled);
+    // The display mapping: the Display Mapping panel is a shortcut to this,
+    // never the only route; both end in requestDisplayMapping().
+    m_displayMappingMenu = m_viewMenu->addMenu(QString());
+    const auto editMapping =
+        [this](const std::function<void(quantiloom::DisplayMappingParams&)>& change) {
+            quantiloom::DisplayMappingParams params = m_viewport->displayMapping();
+            change(params);
+            requestDisplayMapping(params);
+        };
+    m_displayToneGroup = new QActionGroup(this);
+    m_displayToneGroup->setExclusive(true);
+    for (const quantiloom::DisplayMapTone tone : catalog::displayMapTones()) {
+        QAction* action = m_displayMappingMenu->addAction(QString());
+        action->setCheckable(true);
+        action->setData(static_cast<int>(tone));
+        m_displayToneGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [editMapping, tone]() {
+            editMapping([tone](quantiloom::DisplayMappingParams& p) { p.tone = tone; });
+        });
+    }
+    m_displayMappingMenu->addSeparator();
+    m_displayPaletteGroup = new QActionGroup(this);
+    m_displayPaletteGroup->setExclusive(true);
+    for (const quantiloom::DisplayPalette palette : catalog::displayPalettes()) {
+        QAction* action = m_displayMappingMenu->addAction(QString());
+        action->setCheckable(true);
+        action->setData(static_cast<int>(palette));
+        m_displayPaletteGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [editMapping, palette]() {
+            editMapping([palette](quantiloom::DisplayMappingParams& p) { p.palette = palette; });
+        });
+    }
+    // The ticks are read from the renderer when the menu opens rather than
+    // pushed from every path that can change them.
+    connect(m_displayMappingMenu, &QMenu::aboutToShow, this, [this]() {
+        const quantiloom::DisplayMappingParams mapping = m_viewport->displayMapping();
+        for (QAction* action : m_displayToneGroup->actions()) {
+            action->setChecked(action->data().toInt() == static_cast<int>(mapping.tone));
+        }
+        for (QAction* action : m_displayPaletteGroup->actions()) {
+            action->setChecked(action->data().toInt() == static_cast<int>(mapping.palette));
+        }
+    });
 
     m_showGridAction = m_viewMenu->addAction(QString());
     m_showGridAction->setCheckable(true);
@@ -1381,6 +1420,7 @@ void MainWindow::syncSpectralModeUi(quantiloom::SpectralMode mode) {
     m_spectralConfigPanel->setSpectralMode(mode);
     m_viewportFrame->setSpectralMode(mode);
     m_renderSettingsPanel->setPathSplitAvailable(mode != quantiloom::SpectralMode::RGB);
+    updateDisplayMappingContext();
 }
 
 void MainWindow::applyTargetSpp(uint32_t spp) {
@@ -1663,6 +1703,7 @@ void MainWindow::applySensorEnabled(bool enabled) {
     resetHoverReadback();
     m_viewport->setSensorEnabled(enabled);
     m_sensorPanel->setCameraEnabled(enabled);
+    updateDisplayMappingContext();
     setSceneModified(true);
     showStatusMessage(enabled ? tr("Camera simulation enabled")
                               : tr("Camera simulation disabled"));
@@ -1697,6 +1738,9 @@ void MainWindow::applyCameraConfig(const quantiloom::camera::CameraConfig& confi
     }
     m_sensorPanel->setCameraConfig(config);
     m_cameraPanel->setMotion(config.motion);
+    // The camera config carries its own enabled flag, which decides what Auto
+    // shows; the panel's "Auto:" line follows it here too.
+    updateDisplayMappingContext();
     if (willAnimate) {
         applyTimelineTime(m_timelineTimeS);
     } else if (wasAnimated && m_lastConfig) {
@@ -2159,43 +2203,24 @@ void MainWindow::applyThermalMaterial(const QString& name,
     }
 }
 
-void MainWindow::applyDisplayEnhancement(
-    const quantiloom::DisplayEnhancementParams& params) {
-    m_displayParams = params;
+void MainWindow::applyDisplayMapping(const quantiloom::DisplayMappingParams& params) {
+    m_viewport->setDisplayMapping(params);
+    m_displayMappingPanel->setParams(params);
+    setSceneModified(true);
+    showStatusMessage(tr("Display mapping: %1, %2")
+                          .arg(catalog::displayMapToneLabel(params.tone),
+                               catalog::displayPaletteLabel(params.palette)));
+}
 
-    m_viewport->setDisplayEnhancement(params);
-    m_displayEnhancementPanel->setParams(params);
+void MainWindow::requestDisplayMapping(const quantiloom::DisplayMappingParams& params) {
+    pushSettingCommand(CommandId::ModifyDisplayMapping, tr("Display mapping"),
+                       m_viewport->displayMapping(), params,
+                       [this](const quantiloom::DisplayMappingParams& v) { applyDisplayMapping(v); });
+}
 
-    if (m_displayEnhancementAction) {
-        const QSignalBlocker blocker(m_displayEnhancementAction);
-        m_displayEnhancementAction->setChecked(params.enabled);
-    }
-
-    // Session state, not the document -- see src/config/AGENTS.md. No
-    // setSceneModified() here, deliberately.
-    if (!params.enabled) {
-        showStatusMessage(tr("Display enhancement off"));
-        return;
-    }
-
-    QString tone;
-    switch (params.toneMode) {
-        case quantiloom::DisplayToneMode::Linear:   tone = tr("linear"); break;
-        case quantiloom::DisplayToneMode::Equalize: tone = tr("equalized"); break;
-        case quantiloom::DisplayToneMode::Clahe:    tone = tr("CLAHE"); break;
-    }
-    QString palette;
-    switch (params.palette) {
-        case quantiloom::DisplayPalette::Grey:         palette = tr("greyscale"); break;
-        case quantiloom::DisplayPalette::GreyInverted: palette = tr("inverted"); break;
-        case quantiloom::DisplayPalette::Ironbow:      palette = tr("ironbow"); break;
-        case quantiloom::DisplayPalette::Rainbow:      palette = tr("rainbow"); break;
-        case quantiloom::DisplayPalette::Viridis:      palette = tr("viridis"); break;
-    }
-    showStatusMessage(tr("Display enhancement on (%1, %2, %3–%4%)")
-                          .arg(tone, palette)
-                          .arg(params.percentileLow, 0, 'f', 1)
-                          .arg(params.percentileHigh, 0, 'f', 1));
+void MainWindow::updateDisplayMappingContext() {
+    m_displayMappingPanel->setDisplayContext(m_viewport->spectralMode(),
+                                             m_viewport->sensorEnabled());
 }
 
 void MainWindow::applyCameraPose(const glm::vec3& position, const glm::vec3& target) {
@@ -2794,14 +2819,6 @@ void MainWindow::applyWorkspaceEditingScope(const QString& workspaceId) {
     }
 }
 
-void MainWindow::applyDisplayEnhancementEnabled(bool enabled) {
-    // Route through the panel so the checkbox, the menu entry and the renderer
-    // cannot disagree; the panel's own signal carries the current parameters.
-    // The *reporting* setter, not the silent one -- the silent one left the
-    // menu entry ticked and the renderer untouched.
-    m_displayEnhancementPanel->requestEnhancementEnabled(enabled);
-}
-
 // ============================================================================
 // Docks
 // ============================================================================
@@ -2841,15 +2858,15 @@ void MainWindow::setupDockWidgets() {
     m_debugVisualizationPanel = new DebugVisualizationPanel();
     m_atmosphericPanel = new AtmosphericPanel();
     m_sensorPanel = new SensorPanel();
-    m_displayEnhancementPanel = new DisplayEnhancementPanel();
+    m_displayMappingPanel = new DisplayMappingPanel();
     m_thermalPanel = new ThermalPanel();
     m_timelinePanel = new TimelinePanel();
     m_spectralMaterialGenPanel = new SpectralMaterialGenPanel();
     m_comparisonPanel = new ComparisonPanel();
 
-    // Display enhancement is one checkbox and three parameters; it is a group
-    // inside the render panel rather than a top-level dock of its own.
-    m_renderSettingsPanel->setDisplayEnhancementWidget(m_displayEnhancementPanel);
+    // The display mapping is a handful of parameters; it is a group inside the
+    // render panel rather than a top-level dock of its own.
+    m_renderSettingsPanel->setDisplayMappingWidget(m_displayMappingPanel);
 
     createPanelDock(m_sceneTreePanel, Qt::LeftDockWidgetArea);
     createPanelDock(m_cameraPanel, Qt::LeftDockWidgetArea);
@@ -3288,9 +3305,9 @@ void MainWindow::setupDockWidgets() {
                 m_thermalTimeBeforeGesture.reset();
             });
 
-    // Display enhancement panel signals
-    connect(m_displayEnhancementPanel, &DisplayEnhancementPanel::enhancementChanged,
-            this, &MainWindow::applyDisplayEnhancement);
+    // Display mapping panel signals
+    connect(m_displayMappingPanel, &DisplayMappingPanel::mappingChanged,
+            this, &MainWindow::requestDisplayMapping);
 }
 
 void MainWindow::setupWorkspaces() {
@@ -3775,10 +3792,10 @@ void MainWindow::retranslateUi() {
            "(RAW DN, corrected signal, band measurement, apparent temperature, "
            "display) with its units and calibration status."));
     m_exportImageAction->setToolTip(
-        tr("Write the accumulated render without display enhancement."));
+        tr("Write the accumulated render without display mapping."));
     m_screenshotAction->setText(tr("Save Screensho&t (as displayed)"));
     m_screenshotAction->setToolTip(
-        tr("Write what the viewport shows, display enhancement included."));
+        tr("Write what the viewport shows, display mapping included."));
     m_exitAction->setText(tr("E&xit"));
 
     m_editMenu->setTitle(tr("&Edit"));
@@ -3851,11 +3868,15 @@ void MainWindow::retranslateUi() {
         it.value()->setText(catalog::debugModeName(mode));
         it.value()->setToolTip(catalog::debugModeDescription(mode));
     }
-    // Not "(CLAHE)": that is one of the panel's three tone operators, and not
-    // the one it recommends.
-    m_displayEnhancementAction->setText(tr("Display &Enhancement"));
-    m_displayEnhancementAction->setToolTip(
-        tr("Affects the viewport and screenshots only; exported images keep their raw values."));
+    m_displayMappingMenu->setTitle(tr("Display &Mapping"));
+    for (QAction* action : m_displayToneGroup->actions()) {
+        action->setText(catalog::displayMapToneLabel(
+            static_cast<quantiloom::DisplayMapTone>(action->data().toInt())));
+    }
+    for (QAction* action : m_displayPaletteGroup->actions()) {
+        action->setText(catalog::displayPaletteLabel(
+            static_cast<quantiloom::DisplayPalette>(action->data().toInt())));
+    }
     m_showSunDiskAction->setText(tr("Show &Sun Disk"));
     m_showSunDiskAction->setToolTip(
         tr("Draw the sun over the sky as a viewing aid. It is never part of the render: "
@@ -4751,7 +4772,7 @@ void MainWindow::onExportImage() {
 
     if (fileName.isEmpty()) return;
 
-    // The accumulated render, without display enhancement: an export is meant
+    // The accumulated render, without display mapping: an export is meant
     // to carry physical values, and CLAHE is a viewing aid. Screenshots take
     // the other path and say so in their menu entry.
     auto image = m_viewport->captureScreenshot();
@@ -4838,7 +4859,7 @@ void MainWindow::beginRenderTiming() {
 void MainWindow::autoExportRender(uint32_t sampleCount) {
     // The raw accumulation, matching what Export Image writes rather than
     // what Save Screenshot does: an automatic export is for the physical
-    // values, and display enhancement is a viewing aid.
+    // values, and display mapping is a viewing aid.
     auto image = m_viewport->captureScreenshot();
     if (!image) {
         showStatusMessage(tr("Render complete, but the image could not be captured"));
@@ -5020,7 +5041,7 @@ void MainWindow::onResetLayout() {
 }
 
 void MainWindow::onTakeScreenshot() {
-    // The image as displayed, display enhancement included.
+    // The image as displayed, display mapping included.
     auto image = m_viewport->captureDisplayImage();
     if (!image) {
         QMessageBox::warning(this, tr("Screenshot Failed"),
@@ -6372,6 +6393,10 @@ void MainWindow::syncPanelsFromRenderer() {
     // menu (which reads the renderer when it opens) follow them, and the next
     // save writes them.
     m_renderSettingsPanel->setPathControls(m_viewport->pathControls());
+    // The display mapping as the SDK read it from the document's preview_*
+    // keys, for the same reason; the View menu reads the renderer when it opens.
+    m_displayMappingPanel->setParams(m_viewport->displayMapping());
+    updateDisplayMappingContext();
     for (auto* action : m_qualityGroup->actions())
         action->setChecked(action->data().toUInt() == m_viewport->targetSPP());
     m_spectralConfigPanel->setWavelength(m_viewport->wavelength());
@@ -6402,7 +6427,7 @@ void MainWindow::collectCurrentConfig(SceneConfig& config) {
     // Load feeds five panels; export used to read back two, so "export
     // configuration" produced something that was not what the window showed.
     // Everything a panel owns is collected here, and everything that is
-    // deliberately session-only -- debug mode, display enhancement, the
+    // deliberately session-only -- debug mode, the
     // generator's working state -- is listed in src/config/AGENTS.md rather
     // than left ambiguous.
     // Start from the last config we were given rather than from a default
@@ -6616,6 +6641,7 @@ void MainWindow::collectCurrentConfig(SceneConfig& config) {
     // not acquire it on save.
     config.ground = m_viewport->ground();
     config.pathControls = m_viewport->pathControls();
+    config.displayMapping = m_viewport->displayMapping();
     config.skyDistribution = skynames::skyDistributionName(m_viewport->skyDistribution());
     config.skyTurbidity = m_viewport->skyTurbidity();
     config.pragueSky = m_viewport->pragueSky();

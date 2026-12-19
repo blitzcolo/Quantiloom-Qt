@@ -118,9 +118,9 @@ void PreferencesDialog::retranslateUi() {
     m_restoreButton->setText(tr("Restore Defaults"));
     m_captureInfo->setText(tr(
         "Screenshots are written as a matching pair, named YYYY-MM-DD_HH-MM-SS-mmm:\n"
-        "• EXR — the displayed image at full precision, including display enhancement\n"
+        "• EXR — the displayed image at full precision, including display mapping\n"
         "• PNG — an 8-bit sRGB preview\n"
-        "File → Export Image writes the unenhanced render instead."));
+        "File → Export Image writes the unmapped render instead."));
 }
 
 void PreferencesDialog::changeEvent(QEvent* event) {

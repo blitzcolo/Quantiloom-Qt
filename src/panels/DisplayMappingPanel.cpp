@@ -1,17 +1,17 @@
 /**
- * @file DisplayEnhancementPanel.cpp
- * @brief The tone operator and palette the viewport is displayed with
+ * @file DisplayMappingPanel.cpp
+ * @brief The tone operator and palette the render is displayed with
  */
 
-#include "DisplayEnhancementPanel.hpp"
+#include "DisplayMappingPanel.hpp"
 
+#include "../ui/ModeCatalog.hpp"
 #include "../ui/UiStyle.hpp"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGroupBox>
 #include <QLabel>
-#include <QCheckBox>
 #include <QAbstractSpinBox>
 #include <QDoubleSpinBox>
 #include <QComboBox>
@@ -19,41 +19,32 @@
 #include <QButtonGroup>
 #include <QFormLayout>
 
+using quantiloom::DisplayMapTone;
 using quantiloom::DisplayPalette;
-using quantiloom::DisplayToneMode;
 
-DisplayEnhancementPanel::DisplayEnhancementPanel(QWidget* parent)
+DisplayMappingPanel::DisplayMappingPanel(QWidget* parent)
     : PanelBase(parent)
 {
     setObjectName(panelId());
     setupUi();
-    // Every value here is applied as it changes -- a material upload, or a
-    // display pass -- so it is applied when committed, not once per keystroke.
+    // Every value here is applied as it changes -- a display pass -- so it is
+    // applied when committed, not once per keystroke.
     for (QAbstractSpinBox* spin : findChildren<QAbstractSpinBox*>()) {
         spin->setKeyboardTracking(false);
     }
 }
 
-QString DisplayEnhancementPanel::panelTitle() const {
-    return tr("Display Enhancement");
+QString DisplayMappingPanel::panelTitle() const {
+    return tr("Display Mapping");
 }
 
-void DisplayEnhancementPanel::setupUi() {
+void DisplayMappingPanel::setupUi() {
     auto* mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(4, 4, 4, 4);
     mainLayout->setSpacing(8);
 
-    m_enableCheckbox = new QCheckBox(this);
-    bindText([this] { m_enableCheckbox->setText(tr("Enable display enhancement")); });
-    connect(m_enableCheckbox, &QCheckBox::checkStateChanged, this,
-            [this](Qt::CheckState state) {
-                m_params.enabled = (state == Qt::Checked);
-                m_settingsGroup->setEnabled(m_params.enabled);
-                onSettingChanged();
-            });
-    mainLayout->addWidget(m_enableCheckbox);
-
     m_infoLabel = new QLabel(this);
+    m_infoLabel->setWordWrap(true);
     bindStyle([this] { uistyle::applyHintStyle(m_infoLabel); });
     bindText([this] {
         // Spelling out the scope here and in the export menu entries is the
@@ -61,13 +52,18 @@ void DisplayEnhancementPanel::setupUi() {
         // getting.
         m_infoLabel->setText(tr(
             "The only tone mapping the viewport has. An infrared render sits far below "
-            "the displayable range and is black without it. Affects the viewport and "
-            "saved screenshots; exported images keep their raw values."));
+            "the displayable range and is black without it. The mapping is saved in the "
+            "scene file and the PNG beside every EXR uses it too; the EXR and the "
+            "readouts keep their raw values."));
     });
     mainLayout->addWidget(m_infoLabel);
 
+    m_autoLabel = new QLabel(this);
+    bindStyle([this] { uistyle::applyHintStyle(m_autoLabel); });
+    bindText([this] { updateAutoLabel(); });
+    mainLayout->addWidget(m_autoLabel);
+
     m_settingsGroup = new QGroupBox(this);
-    m_settingsGroup->setEnabled(false);
     auto* settingsLayout = new QFormLayout(m_settingsGroup);
 
     const auto notify = [this] { onSettingChanged(); };
@@ -76,13 +72,13 @@ void DisplayEnhancementPanel::setupUi() {
     // Stage one: contrast
     // ------------------------------------------------------------------
     m_toneCombo = new QComboBox();
-    m_toneCombo->addItem(QString(), static_cast<int>(DisplayToneMode::Linear));
-    m_toneCombo->addItem(QString(), static_cast<int>(DisplayToneMode::Equalize));
-    m_toneCombo->addItem(QString(), static_cast<int>(DisplayToneMode::Clahe));
+    for (const DisplayMapTone tone : catalog::displayMapTones()) {
+        m_toneCombo->addItem(QString(), static_cast<int>(tone));
+    }
     connect(m_toneCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this, notify](int index) {
-                m_params.toneMode =
-                    static_cast<DisplayToneMode>(m_toneCombo->itemData(index).toInt());
+                if (m_suppressSignals) return;
+                m_params.tone = static_cast<DisplayMapTone>(m_toneCombo->itemData(index).toInt());
                 updateControlAvailability();
                 notify();
             });
@@ -93,13 +89,12 @@ void DisplayEnhancementPanel::setupUi() {
     // Stage two: colour
     // ------------------------------------------------------------------
     m_paletteCombo = new QComboBox();
-    m_paletteCombo->addItem(QString(), static_cast<int>(DisplayPalette::Grey));
-    m_paletteCombo->addItem(QString(), static_cast<int>(DisplayPalette::GreyInverted));
-    m_paletteCombo->addItem(QString(), static_cast<int>(DisplayPalette::Ironbow));
-    m_paletteCombo->addItem(QString(), static_cast<int>(DisplayPalette::Rainbow));
-    m_paletteCombo->addItem(QString(), static_cast<int>(DisplayPalette::Viridis));
+    for (const DisplayPalette palette : catalog::displayPalettes()) {
+        m_paletteCombo->addItem(QString(), static_cast<int>(palette));
+    }
     connect(m_paletteCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this, notify](int index) {
+                if (m_suppressSignals) return;
                 m_params.palette =
                     static_cast<DisplayPalette>(m_paletteCombo->itemData(index).toInt());
                 updateControlAvailability();
@@ -109,11 +104,42 @@ void DisplayEnhancementPanel::setupUi() {
     settingsLayout->addRow(m_paletteCaption, m_paletteCombo);
 
     // ------------------------------------------------------------------
-    // The window both stages work in
+    // What each operator reads
+    // ------------------------------------------------------------------
+    m_exposureSpin = new QDoubleSpinBox();
+    m_exposureSpin->setRange(1e-4, 1e4);
+    m_exposureSpin->setDecimals(4);
+    m_exposureSpin->setStepType(QAbstractSpinBox::AdaptiveDecimalStepType);
+    m_exposureSpin->setValue(1.0);
+    connect(m_exposureSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
+            [this, notify](double v) {
+                if (m_suppressSignals) return;
+                m_params.exposure = static_cast<float>(v);
+                notify();
+            });
+    m_exposureCaption = new QLabel(m_settingsGroup);
+    settingsLayout->addRow(m_exposureCaption, m_exposureSpin);
+
+    m_contrastSpin = new QDoubleSpinBox();
+    m_contrastSpin->setRange(2.0, 100000.0);
+    m_contrastSpin->setDecimals(1);
+    m_contrastSpin->setStepType(QAbstractSpinBox::AdaptiveDecimalStepType);
+    m_contrastSpin->setValue(800.0);
+    connect(m_contrastSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
+            [this, notify](double v) {
+                if (m_suppressSignals) return;
+                m_params.contrast = static_cast<float>(v);
+                notify();
+            });
+    m_contrastCaption = new QLabel(m_settingsGroup);
+    settingsLayout->addRow(m_contrastCaption, m_contrastSpin);
+
+    // ------------------------------------------------------------------
+    // The window the percentile-driven operators work in
     // ------------------------------------------------------------------
     auto* windowRow = new QHBoxLayout();
     m_percentileLowSpin = new QDoubleSpinBox();
-    m_percentileLowSpin->setRange(0.0, 50.0);
+    m_percentileLowSpin->setRange(0.0, 49.99);
     m_percentileLowSpin->setSingleStep(0.5);
     m_percentileLowSpin->setDecimals(2);   // 0.25 % must survive a round trip
     m_percentileLowSpin->setSuffix(QStringLiteral(" %"));
@@ -126,11 +152,13 @@ void DisplayEnhancementPanel::setupUi() {
     m_percentileHighSpin->setValue(99.0);
     connect(m_percentileLowSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
             [this, notify](double v) {
+                if (m_suppressSignals) return;
                 m_params.percentileLow = static_cast<float>(v);
                 notify();
             });
     connect(m_percentileHighSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
             [this, notify](double v) {
+                if (m_suppressSignals) return;
                 m_params.percentileHigh = static_cast<float>(v);
                 notify();
             });
@@ -150,6 +178,7 @@ void DisplayEnhancementPanel::setupUi() {
     m_clipLimitSpin->setDecimals(1);
     connect(m_clipLimitSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
             [this, notify](double v) {
+                if (m_suppressSignals) return;
                 m_params.clipLimit = static_cast<float>(v);
                 notify();
             });
@@ -164,6 +193,7 @@ void DisplayEnhancementPanel::setupUi() {
     m_tileSizeCombo->setCurrentIndex(1);  // 8x8 default
     connect(m_tileSizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this, notify](int index) {
+                if (m_suppressSignals) return;
                 m_params.tileSize = m_tileSizeCombo->itemData(index).toInt();
                 notify();
             });
@@ -176,6 +206,7 @@ void DisplayEnhancementPanel::setupUi() {
     m_luminanceOnlyRadio = new QRadioButton(m_channelGroup);
     m_luminanceOnlyRadio->setChecked(true);
     connect(m_luminanceOnlyRadio, &QRadioButton::toggled, this, [this, notify](bool checked) {
+        if (m_suppressSignals) return;
         m_params.luminanceOnly = checked;
         notify();
     });
@@ -195,27 +226,40 @@ void DisplayEnhancementPanel::setupUi() {
     bindText([this] {
         m_settingsGroup->setTitle(tr("Display Settings"));
 
-        m_toneCaption->setText(tr("Contrast:"));
-        m_toneCombo->setItemText(0, tr("Linear stretch (recommended)"));
-        m_toneCombo->setItemText(1, tr("Histogram equalization"));
-        m_toneCombo->setItemText(2, tr("CLAHE (local)"));
+        m_toneCaption->setText(tr("Tone operator:"));
+        for (int i = 0; i < m_toneCombo->count(); ++i) {
+            m_toneCombo->setItemText(i, catalog::displayMapToneLabel(static_cast<DisplayMapTone>(
+                                            m_toneCombo->itemData(i).toInt())));
+        }
         m_toneCombo->setToolTip(
             tr("How the render's range is mapped to the screen.\n"
-               "Linear and equalization map the whole image the same way, so equal "
-               "temperatures stay equally bright — what a thermogram needs.\n"
-               "CLAHE maps each tile separately: more local detail, but brightness no "
-               "longer tells you temperature."));
+               "Auto: Local for a colour image, Scale for a band.\n"
+               "Scale, Fixed and Equalize map the whole image the same way, so equal "
+               "values stay equally bright — what a thermogram needs.\n"
+               "Local and CLAHE are not monotone across the frame: read no radiance or "
+               "temperature off them.\n"
+               "The EXR and the readouts are unaffected. The PNG beside every EXR uses "
+               "the same mapping, except CLAHE, which the PNG writes as Equalize."));
 
         m_paletteCaption->setText(tr("Palette:"));
-        m_paletteCombo->setItemText(0, tr("Greyscale (white-hot)"));
-        m_paletteCombo->setItemText(1, tr("Inverted (black-hot)"));
-        m_paletteCombo->setItemText(2, tr("Ironbow"));
-        m_paletteCombo->setItemText(3, tr("Rainbow (false colour)"));
-        m_paletteCombo->setItemText(4, tr("Viridis (perceptually uniform)"));
+        for (int i = 0; i < m_paletteCombo->count(); ++i) {
+            m_paletteCombo->setItemText(i, catalog::displayPaletteLabel(static_cast<DisplayPalette>(
+                                              m_paletteCombo->itemData(i).toInt())));
+        }
         m_paletteCombo->setToolTip(
             tr("Colouring only — it changes no contrast.\n"
                "Anything but greyscale replaces the image's own colour, which is what "
                "false colour means."));
+
+        m_exposureCaption->setText(tr("Exposure:"));
+        m_exposureSpin->setToolTip(
+            tr("Fixed exposure: the multiplier on radiance. 1 shows the raw radiance, "
+               "with 1.0 as white."));
+
+        m_contrastCaption->setText(tr("Contrast:"));
+        m_contrastSpin->setToolTip(
+            tr("Local, colour image: the largest brightest-to-darkest ratio of the "
+               "large-scale lighting that is kept on screen."));
 
         m_windowCaption->setText(tr("Range window:"));
         m_windowToLabel->setText(tr("to"));
@@ -230,8 +274,8 @@ void DisplayEnhancementPanel::setupUi() {
                                        "1.0 = no clipping (full equalization)\n"
                                        "2.0-4.0 = typical range for infrared"));
 
-        // A count of tiles per axis (DisplayParams::tileSize), not a size in
-        // pixels: "Tile size" beside "smaller tiles = more local" read the
+        // A count of tiles per axis (DisplayMappingParams::tileSize), not a size
+        // in pixels: "Tile size" beside "smaller tiles = more local" read the
         // wrong way round.
         m_tileCaption->setText(tr("Tile grid:"));
         m_tileSizeCombo->setItemText(0, tr("4 × 4 tiles"));
@@ -254,54 +298,75 @@ void DisplayEnhancementPanel::setupUi() {
     updateControlAvailability();
 }
 
-void DisplayEnhancementPanel::retranslateUi() {
+void DisplayMappingPanel::retranslateUi() {
     PanelBase::retranslateUi();
 }
 
-void DisplayEnhancementPanel::updateControlAvailability() {
-    const bool equalizes = m_params.toneMode != DisplayToneMode::Linear;
-    const bool tiled = m_params.toneMode == DisplayToneMode::Clahe;
+void DisplayMappingPanel::updateAutoLabel() {
+    if (m_cameraSimulation) {
+        m_autoLabel->setText(tr("Auto: the camera's own display"));
+    } else if (quantiloom::ResolveDisplayTone(DisplayMapTone::Auto, m_mode) ==
+               DisplayMapTone::Local) {
+        m_autoLabel->setText(tr("Auto: Local (colour image)"));
+    } else {
+        m_autoLabel->setText(tr("Auto: Scale (band)"));
+    }
+}
+
+void DisplayMappingPanel::updateControlAvailability() {
+    // Auto under the camera simulation shows the camera's product unmapped, so
+    // it reads none of the operator controls.
+    const DisplayMapTone effective =
+        (m_cameraSimulation && m_params.tone == DisplayMapTone::Auto)
+            ? DisplayMapTone::Auto
+            : quantiloom::ResolveDisplayTone(m_params.tone, m_mode);
+
+    const bool fixed = effective == DisplayMapTone::Fixed;
+    const bool local = effective == DisplayMapTone::Local;
+    const bool equalizes =
+        effective == DisplayMapTone::Equalize || effective == DisplayMapTone::Clahe;
+    const bool tiled = effective == DisplayMapTone::Clahe;
+    const bool windowed = effective == DisplayMapTone::Scale || equalizes;
     const bool grey = m_params.palette == DisplayPalette::Grey;
 
+    m_exposureSpin->setEnabled(fixed);
+    m_exposureCaption->setEnabled(fixed);
+    m_contrastSpin->setEnabled(local);
+    m_contrastCaption->setEnabled(local);
+    m_percentileLowSpin->setEnabled(windowed);
+    m_percentileHighSpin->setEnabled(windowed);
+    m_windowCaption->setEnabled(windowed);
+    m_windowToLabel->setEnabled(windowed);
     m_clipLimitSpin->setEnabled(equalizes);
     m_clipCaption->setEnabled(equalizes);
     m_tileSizeCombo->setEnabled(tiled);
     m_tileCaption->setEnabled(tiled);
     // A palette takes its colour from the scalar, so there is no colour left
     // for this to preserve.
-    m_channelGroup->setEnabled(grey);
+    m_channelGroup->setEnabled(equalizes && grey);
 }
 
-void DisplayEnhancementPanel::setEnhancementEnabled(bool enabled) {
-    m_params.enabled = enabled;
-    const QSignalBlocker blocker(m_enableCheckbox);
-    m_enableCheckbox->setChecked(enabled);
-    m_settingsGroup->setEnabled(enabled);
+void DisplayMappingPanel::setDisplayContext(quantiloom::SpectralMode mode, bool cameraSimulation) {
+    m_mode = mode;
+    m_cameraSimulation = cameraSimulation;
+    updateAutoLabel();
+    updateControlAvailability();
 }
 
-void DisplayEnhancementPanel::requestEnhancementEnabled(bool enabled) {
-    if (m_params.enabled == enabled) {
-        return;
-    }
-    setEnhancementEnabled(enabled);
-    emit enhancementChanged(m_params);
-}
-
-void DisplayEnhancementPanel::setParams(const quantiloom::DisplayEnhancementParams& params) {
+void DisplayMappingPanel::setParams(const quantiloom::DisplayMappingParams& params) {
     m_suppressSignals = true;
     m_params = params;
 
-    m_enableCheckbox->setChecked(params.enabled);
-    m_settingsGroup->setEnabled(params.enabled);
-
     // By value, never by index: the combos are refilled on a language change.
     m_toneCombo->setCurrentIndex(
-        std::max(0, m_toneCombo->findData(static_cast<int>(params.toneMode))));
+        std::max(0, m_toneCombo->findData(static_cast<int>(params.tone))));
     m_paletteCombo->setCurrentIndex(
         std::max(0, m_paletteCombo->findData(static_cast<int>(params.palette))));
     const int tileIndex = m_tileSizeCombo->findData(params.tileSize);
     if (tileIndex >= 0) m_tileSizeCombo->setCurrentIndex(tileIndex);
 
+    m_exposureSpin->setValue(static_cast<double>(params.exposure));
+    m_contrastSpin->setValue(static_cast<double>(params.contrast));
     m_clipLimitSpin->setValue(static_cast<double>(params.clipLimit));
     m_percentileLowSpin->setValue(static_cast<double>(params.percentileLow));
     m_percentileHighSpin->setValue(static_cast<double>(params.percentileHigh));
@@ -312,12 +377,12 @@ void DisplayEnhancementPanel::setParams(const quantiloom::DisplayEnhancementPara
     m_suppressSignals = false;
 }
 
-quantiloom::DisplayEnhancementParams DisplayEnhancementPanel::params() const {
+quantiloom::DisplayMappingParams DisplayMappingPanel::params() const {
     return m_params;
 }
 
-void DisplayEnhancementPanel::onSettingChanged() {
+void DisplayMappingPanel::onSettingChanged() {
     if (!m_suppressSignals) {
-        emit enhancementChanged(m_params);
+        emit mappingChanged(m_params);
     }
 }

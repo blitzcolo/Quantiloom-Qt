@@ -2,10 +2,10 @@
  * @file RenderSettingsPanel.hpp
  * @brief Render settings panel (samples, resolution, display, output)
  *
- * Also the home of the display-enhancement controls, which used to occupy a
- * whole top-level tab for one checkbox and three parameters. They are hosted
- * rather than reimplemented: the shell hands the existing panel over with
- * setDisplayEnhancementWidget(), so its signals stay wired exactly as before.
+ * Also the home of the display-mapping controls, which used to occupy a
+ * whole top-level tab. They are hosted rather than reimplemented: the shell
+ * hands the existing panel over with setDisplayMappingWidget(), so its signals
+ * stay wired exactly as before.
  */
 
 #pragma once
@@ -58,8 +58,8 @@ public:
     /// empty extent, before the first frame, shows a dash.
     void setRenderExtent(const QSize& extent, double zoom);
 
-    /// Host the display-enhancement controls inside this panel.
-    void setDisplayEnhancementWidget(QWidget* widget);
+    /// Host the display-mapping controls inside this panel.
+    void setDisplayMappingWidget(QWidget* widget);
 
     [[nodiscard]] uint32_t spp() const { return m_targetSPP; }
 

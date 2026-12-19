@@ -867,7 +867,8 @@ void ViewportRenderer::loadScene(const QString& filePath, bool adoptSceneCamera)
          ground = m_ground, skyDistribution = m_skyDistribution,
          skyTurbidity = m_skyTurbidity, pragueSky = m_pragueSky, pathControls = m_pathControls,
          mode = m_spectralMode, debugView = m_debugMode, spp = m_targetSPP,
-         seed = m_samplingSeed, wavelengthNm = m_wavelength](quantiloom::ExternalRenderContext& context) {
+         seed = m_samplingSeed, wavelengthNm = m_wavelength,
+         displayMapping = m_displayMapping](quantiloom::ExternalRenderContext& context) {
             result = usd ? context.LoadSceneFromUsd(path) : context.LoadSceneFromGltf(path);
             if (!result) {
                 return;
@@ -884,6 +885,7 @@ void ViewportRenderer::loadScene(const QString& filePath, bool adoptSceneCamera)
             // After the mode: the SDK reads RGB's limits off the mode it holds.
             context.SetSpectralMode(mode);
             context.SetPathControls(pathControls);
+            context.SetDisplayMapping(displayMapping);
             context.SetDebugMode(debugView);
             context.SetSPP(spp);
             context.SetSamplingSeed(seed);
@@ -1070,6 +1072,7 @@ bool ViewportRenderer::applyConfigToContext(bool isFreshOpen) {
         m_skyTurbidity = m_renderContext->GetSkyTurbidity();
         m_pragueSky = m_renderContext->GetPragueSky();
         m_pathControls = m_renderContext->GetPathControls();
+        m_displayMapping = m_renderContext->GetDisplayMapping();
         m_spectralMode = m_renderContext->GetSpectralMode();
         m_wavelength = m_renderContext->GetWavelength();
         m_targetSPP = m_renderContext->GetSPP();
@@ -1114,6 +1117,7 @@ bool ViewportRenderer::applyConfigToContext(bool isFreshOpen) {
         m_renderContext->SetSkyDistribution(m_skyDistribution, m_skyTurbidity);
         m_renderContext->SetSpectralMode(m_spectralMode);
         m_renderContext->SetPathControls(m_pathControls);
+        m_renderContext->SetDisplayMapping(m_displayMapping);
         m_renderContext->SetWavelength(m_wavelength);
         m_renderContext->SetSPP(m_targetSPP);
         m_renderContext->SetSamplingSeed(m_samplingSeed);
@@ -2586,18 +2590,18 @@ ViewportRenderer::captureCameraProducts(double timeSeconds) {
     return m_renderContext->CaptureCameraProducts();
 }
 
-void ViewportRenderer::setDisplayEnhancement(
-    const quantiloom::DisplayEnhancementParams& params) {
-    m_displayParams = params;
+void ViewportRenderer::setDisplayMapping(const quantiloom::DisplayMappingParams& params) {
+    m_displayMapping = params;
 
     if (m_renderContext) {
-        m_renderContext->SetDisplayEnhancementParams(params);
+        m_renderContext->SetDisplayMapping(params);
         requestDisplayReprocess();
     }
 
-    qDebug() << "Display enhancement:" << (params.enabled ? "ENABLED" : "disabled")
-             << "- tone=" << static_cast<int>(params.toneMode)
-             << ", palette=" << static_cast<int>(params.palette)
+    qDebug() << "Display mapping: tone=" << QString::fromStdString(quantiloom::DisplayMapToneName(params.tone))
+             << ", palette=" << QString::fromStdString(quantiloom::DisplayPaletteName(params.palette))
+             << ", exposure=" << params.exposure
+             << ", contrast=" << params.contrast
              << ", clip=" << params.clipLimit
              << ", tiles=" << params.tileSize
              << ", window=[" << params.percentileLow << "," << params.percentileHigh << "]";

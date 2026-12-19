@@ -49,7 +49,7 @@ are virtual. `SensorPanel::setEnabled(bool)` would mean "tick the sensor box and
 the groups"; the identical call through a `QWidget*` means "make this widget
 interactive". Which one runs depends on the static type of the pointer, and nothing
 warns. Name new accessors for what they carry: `setSensorEnabled`, `renderWidth`,
-`setEnhancementEnabled`.
+`setCameraEnabled`.
 
 ## Strings
 

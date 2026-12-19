@@ -249,16 +249,31 @@ void ConfigManager::extractSceneConfig(const quantiloom::Config& config, SceneCo
     out.pathControls.skyVisibility = config.Get<bool>("renderer.sky_visibility", true);
     out.pathControls.skyPortals = config.Get<bool>("renderer.sky_portals", false);
 
+    // The display mapping, by the SDK's reading: a misspelt operator is an
+    // error there, and here it leaves the defaults on screen rather than
+    // stopping the document opening.
+    if (auto mapping = quantiloom::ReadDisplayMapping(config)) {
+        out.displayMapping = *mapping;
+    } else {
+        out.displayMapping = {};
+        qWarning() << "[ConfigManager] display mapping ignored:"
+                   << QString::fromStdString(mapping.error());
+    }
+
     // Everything else in [renderer], carried for the writer: the keys above are
     // written from their fields, enable_shadow_rays from the lighting below, the
-    // path controls from pathControls, and debug_mode is session state.
+    // path controls from pathControls, the display mapping from displayMapping,
+    // and debug_mode is session state.
     const auto rendererTable = config.GetTable("renderer");
     out.rendererCarried =
         rendererTable ? rendererTable.value().WithoutKeys(
                             {"resolution", "spp", "seed", "output", "environment_map",
                              "environment_map_enabled", "enable_shadow_rays", "debug_mode",
                              "max_path_depth", "radiance_terms", "sky_estimator",
-                             "sky_visibility", "sky_portals"})
+                             "sky_visibility", "sky_portals", "preview_tonemap",
+                             "preview_palette", "preview_exposure", "preview_contrast",
+                             "preview_clip_limit", "preview_tiles", "preview_percentiles",
+                             "preview_luminance_only"})
                       : quantiloom::Config{};
 
     // [spectral]
@@ -1087,6 +1102,39 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
     }
     if (path.skyPortals != pathDefaults.skyPortals) {
         out << "sky_portals = true\n";
+    }
+    // The display mapping, each key only when it is not the SDK's default, for
+    // the same reason as the path controls above.
+    const quantiloom::DisplayMappingParams mapDefaults;
+    const quantiloom::DisplayMappingParams& map = config.displayMapping;
+    if (map.tone != mapDefaults.tone) {
+        out << "preview_tonemap = "
+            << tomlQuoted(QString::fromStdString(quantiloom::DisplayMapToneName(map.tone))) << "\n";
+    }
+    if (map.palette != mapDefaults.palette) {
+        out << "preview_palette = "
+            << tomlQuoted(QString::fromStdString(quantiloom::DisplayPaletteName(map.palette)))
+            << "\n";
+    }
+    if (map.exposure != mapDefaults.exposure) {
+        out << "preview_exposure = " << map.exposure << "\n";
+    }
+    if (map.contrast != mapDefaults.contrast) {
+        out << "preview_contrast = " << map.contrast << "\n";
+    }
+    if (map.clipLimit != mapDefaults.clipLimit) {
+        out << "preview_clip_limit = " << map.clipLimit << "\n";
+    }
+    if (map.tileSize != mapDefaults.tileSize) {
+        out << "preview_tiles = " << map.tileSize << "\n";
+    }
+    if (map.percentileLow != mapDefaults.percentileLow ||
+        map.percentileHigh != mapDefaults.percentileHigh) {
+        out << "preview_percentiles = [" << map.percentileLow << ", " << map.percentileHigh
+            << "]\n";
+    }
+    if (map.luminanceOnly != mapDefaults.luminanceOnly) {
+        out << "preview_luminance_only = " << (map.luminanceOnly ? "true" : "false") << "\n";
     }
     // The keys Studio has no field for, as the document had them.
     const QString carriedRenderer =

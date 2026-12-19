@@ -672,7 +672,7 @@ QStringList LightingPanel::illuminantNotices() const {
                       "global. Normalising divides both curves by the sun's luminance "
                       "(%1) and discards the absolute scale this mode exists to report. "
                       "The spectral path is already exposed for it; use display "
-                      "enhancement if the viewport reads dark.")
+                      "mapping if the viewport reads dark.")
                        .arg(kAstmDirectLuminance);
     } else if (kind == QLatin1String("astm") && !spectralModeIsQuantitative() &&
                !normalising) {

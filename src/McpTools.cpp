@@ -71,6 +71,22 @@ namespace mcp = quantiloom::mcp;
 
 namespace {
 
+/// The operator that actually draws the frame: Auto resolved against the
+/// spectral mode, or "camera_display" when the camera simulation is on and Auto
+/// leaves the camera's own display product unmapped.
+QString resolvedDisplayToneName(const quantiloom::DisplayMappingParams& mapping,
+                                quantiloom::SpectralMode mode, bool cameraSimulation) {
+    if (cameraSimulation && mapping.tone == quantiloom::DisplayMapTone::Auto) {
+        return QStringLiteral("camera_display");
+    }
+    return QString::fromStdString(
+        quantiloom::DisplayMapToneName(quantiloom::ResolveDisplayTone(mapping.tone, mode)));
+}
+
+}  // namespace
+
+namespace {
+
 /// Everything TimelineInfo carries, under the names the tools' descriptions
 /// use. One place, so the read tool and the write tool cannot describe the
 /// clock differently.
@@ -570,7 +586,8 @@ void MainWindow::registerMcpTools() {
             "loaded and whether the document has unsaved changes. It also reports the sky "
             "(distribution, turbidity, Prague inputs) and the five path controls "
             "(max_path_depth, radiance_terms, sky_estimator, sky_visibility, sky_portals; "
-            "radiance_terms is [\"all\"] for the normal image).\n"
+            "radiance_terms is [\"all\"] for the normal image), and the display mapping "
+            "(tone, resolved_tone, palette).\n"
             "\n"
             "Cheap. Prefer it to ql_capture_viewport when a number would answer the question -- "
             "poll it to watch accumulation converge, since there is no convergence metric to wait "
@@ -590,7 +607,17 @@ void MainWindow::registerMcpTools() {
             out["spectral_mode"] = catalog::spectralModeId(m_viewport->spectralMode());
             out["wavelength_nm"] = m_viewport->wavelength();
             out["debug_mode"] = catalog::debugModeId(m_viewport->debugMode());
-            out["display_enhancement"] = m_displayParams.enabled;
+            {
+                const quantiloom::DisplayMappingParams mapping = m_viewport->displayMapping();
+                QJsonObject display;
+                display["tone"] =
+                    QString::fromStdString(quantiloom::DisplayMapToneName(mapping.tone));
+                display["resolved_tone"] = resolvedDisplayToneName(
+                    mapping, m_viewport->spectralMode(), m_viewport->sensorEnabled());
+                display["palette"] =
+                    QString::fromStdString(quantiloom::DisplayPaletteName(mapping.palette));
+                out["display_mapping"] = display;
+            }
             // The extent being traced, which is below the viewport's while a
             // camera or gizmo gesture is in progress. A capture taken then is
             // this size, not the viewport's.
@@ -737,9 +764,9 @@ void MainWindow::registerMcpTools() {
             "\n"
             "Use it to see what an edit changed, or to hand the document to the command-line "
             "renderer, which reads it the same way. Everything you can change through these "
-            "tools is in it, including node transforms and material edits, except the two "
-            "things that are ways of looking at a scene rather than part of it -- the debug "
-            "visualisation mode and display enhancement. The reply lists those in "
+            "tools is in it, including node transforms and material edits and the display "
+            "mapping, except the one thing that is a way of looking at a scene rather than "
+            "part of it -- the debug visualisation mode. The reply lists it in "
             "session_only.";
         tool.inputSchemaJson = R"({"type":"object","properties":{}})";
         tool.readOnly = true;
@@ -753,7 +780,6 @@ void MainWindow::registerMcpTools() {
             out["unsaved_changes"] = documentModified();
             out["session_only"] = QJsonArray{
                 QStringLiteral("debug visualisation mode (ql_set_debug_mode)"),
-                QStringLiteral("display enhancement (ql_set_display_enhancement)"),
             };
             return Json(out);
         };
@@ -766,7 +792,7 @@ void MainWindow::registerMcpTools() {
         tool.description =
             "A picture of what the viewport is showing.\n"
             "\n"
-            "view 'display' (the default) is what is on screen, display enhancement included -- "
+            "view 'display' (the default) is what is on screen, display mapping included -- "
             "what a person would see. view 'raw' is the accumulated linear radiance before that, "
             "which is what the physical values look like and will often be very dark or clipped.\n"
             "\n"
@@ -788,7 +814,7 @@ void MainWindow::registerMcpTools() {
     "view": {
       "type": "string",
       "enum": ["display", "raw"],
-      "description": "'display' includes display enhancement; 'raw' is the linear radiance. Default display."
+      "description": "'display' includes the display mapping; 'raw' is the linear radiance. Default display."
     },
     "max_dimension": {
       "type": "integer",
@@ -2262,40 +2288,53 @@ void MainWindow::registerMcpTools() {
 
     {
         mcp::ToolDef tool;
-        tool.name = "ql_set_display_enhancement";
+        tool.name = "ql_set_display_mapping";
         tool.description =
-            "How the render reaches the screen: a contrast stage and a colour stage.\n"
+            "How the render reaches the screen: a tone operator and a colour palette, with "
+            "their parameters. Give any subset; what is not named stays as it is.\n"
             "\n"
-            "A display transform, not a physical one -- it changes what the viewport and "
-            "ql_capture_viewport view 'display' show, and never the radiance underneath. It is "
-            "also the ONLY tone mapping there is, so an infrared render (radiance around 1e-2) "
-            "is black with it off.\n"
+            "A display transform, not a physical one -- it changes what the viewport, "
+            "ql_capture_viewport view 'display' and the PNG written beside every EXR show, and "
+            "never the radiance underneath: the EXR and every pixel readout keep the physical "
+            "values. It is the ONLY tone mapping there is, so an infrared render (radiance "
+            "around 1e-2) is black until it is mapped. Part of the document ([renderer] "
+            "preview_*), saved with it, and undoable.\n"
             "\n"
-            "tone_mode decides the contrast, and the difference that matters is whether the "
-            "whole image is mapped the same way:\n"
-            "  linear    stretch the percentile window. Globally monotone, so brighter is "
-            "hotter everywhere. The right choice for reading temperatures.\n"
-            "  equalize  equalise over the whole image, clipped at clip_limit. Also globally "
-            "monotone, and spends the display range where the pixels are.\n"
-            "  clahe     equalise per tile. Best local detail, but two pixels at the same "
-            "temperature in different tiles come out different, so brightness stops meaning "
-            "temperature. Do not read quantities off a clahe view.\n"
+            "tone decides the contrast, and the difference that matters is whether the whole "
+            "image is mapped the same way:\n"
+            "  auto      local for a colour image (rgb, vis modes), scale for a band (nir, swir, "
+            "mwir, lwir, single wavelength). With the camera simulation on, the camera's own "
+            "display product, unmapped.\n"
+            "  scale     a band is stretched linearly between the two percentiles; a colour image "
+            "is only scaled down so its high percentile is 1. Globally monotone.\n"
+            "  fixed     radiance times exposure. Globally monotone, and the same for every frame.\n"
+            "  local     local tone mapping: the large-scale range is compressed to at most "
+            "contrast:1 for a colour image, a detail enhancement for a band. NOT monotone.\n"
+            "  equalize  equalise over the whole image, clipped at clip_limit. Globally monotone.\n"
+            "  clahe     equalise per tile. Best local detail, NOT monotone; the PNG writes it as "
+            "equalize.\n"
+            "Do not read a radiance or a temperature off a local or clahe view.\n"
             "\n"
-            "palette only colours the result and changes no contrast; anything but grey "
-            "replaces the image's own colour. Session state -- not saved.";
+            "palette only colours the result and changes no contrast; anything but grey replaces "
+            "the image's own colour.\n"
+            "\n"
+            "The reply gives the mapping as applied, resolved_tone (what auto means in the "
+            "current spectral mode, or camera_display) and globally_monotone (false for local "
+            "and clahe).";
         tool.inputSchemaJson = R"({
   "type": "object",
   "properties": {
-    "enabled": {"type": "boolean"},
-    "tone_mode": {"type": "string", "enum": ["linear", "equalize", "clahe"],
-                  "description": "Contrast stage. linear and equalize are globally monotone; clahe is not."},
+    "tone": {"type": "string", "enum": ["auto", "scale", "fixed", "local", "equalize", "clahe"],
+             "description": "Tone operator. scale, fixed and equalize are globally monotone; local and clahe are not."},
     "palette": {"type": "string", "enum": ["grey", "grey_inverted", "ironbow", "rainbow", "viridis"],
                 "description": "Colour stage. grey is white-hot and leaves a colour image alone; viridis is perceptually uniform."},
-    "clip_limit": {"type": "number", "minimum": 1, "maximum": 100, "description": "Equalize and clahe only. Typically 2 to 4."},
-    "tile_size": {"type": "integer", "enum": [4, 8, 16, 32], "description": "clahe only."},
-    "percentile_low": {"type": "number", "minimum": 0, "maximum": 50, "description": "Low end of the range window, in percent. Default 1."},
-    "percentile_high": {"type": "number", "minimum": 50, "maximum": 100, "description": "High end of the range window, in percent. Default 99."},
-    "luminance_only": {"type": "boolean", "description": "Grey palette only. True preserves colour; false maps each channel."}
+    "exposure": {"type": "number", "exclusiveMinimum": 0, "description": "fixed only: the multiplier on radiance. Default 1."},
+    "contrast": {"type": "number", "exclusiveMinimum": 1, "description": "local, colour image only: the brightest-to-darkest large-scale ratio kept. Default 800."},
+    "clip_limit": {"type": "number", "minimum": 1, "maximum": 100, "description": "equalize and clahe only. Typically 2 to 4."},
+    "tiles": {"type": "integer", "minimum": 1, "maximum": 64, "description": "clahe only: tiles per axis. Default 8."},
+    "luminance_only": {"type": "boolean", "description": "equalize and clahe on a colour image: true maps the luminance and keeps colour; false maps each channel."},
+    "percentile_low": {"type": "number", "minimum": 0, "maximum": 100, "description": "Low end of the range window, in percent. Default 1. Scale, equalize and clahe."},
+    "percentile_high": {"type": "number", "minimum": 0, "maximum": 100, "description": "High end of the range window, in percent. Default 99. Must be above percentile_low."}
   }
 })";
         tool.handler = [this](const quantiloom::String& argumentsJson) {
@@ -2305,47 +2344,54 @@ void MainWindow::registerMcpTools() {
                 return error;
             }
 
-            quantiloom::DisplayEnhancementParams params = m_displayParams;
-            if (args.contains(QStringLiteral("enabled"))) {
-                params.enabled = args.value(QStringLiteral("enabled")).toBool();
-            }
-            if (args.contains(QStringLiteral("tone_mode"))) {
-                const QString mode = args.value(QStringLiteral("tone_mode")).toString();
-                if (mode == QLatin1String("linear")) {
-                    params.toneMode = quantiloom::DisplayToneMode::Linear;
-                } else if (mode == QLatin1String("equalize")) {
-                    params.toneMode = quantiloom::DisplayToneMode::Equalize;
-                } else if (mode == QLatin1String("clahe")) {
-                    params.toneMode = quantiloom::DisplayToneMode::Clahe;
-                } else {
+            quantiloom::DisplayMappingParams params = m_viewport->displayMapping();
+            if (args.contains(QStringLiteral("tone"))) {
+                const auto tone = quantiloom::DisplayMapToneFromName(
+                    args.value(QStringLiteral("tone")).toString().toStdString());
+                if (!tone) {
                     return mcp::ToolResult::Error(
-                        "tone_mode must be linear, equalize or clahe");
+                        "tone must be auto, scale, fixed, local, equalize or clahe");
                 }
+                params.tone = *tone;
             }
             if (args.contains(QStringLiteral("palette"))) {
-                const QString name = args.value(QStringLiteral("palette")).toString();
-                if (name == QLatin1String("grey")) {
-                    params.palette = quantiloom::DisplayPalette::Grey;
-                } else if (name == QLatin1String("grey_inverted")) {
-                    params.palette = quantiloom::DisplayPalette::GreyInverted;
-                } else if (name == QLatin1String("ironbow")) {
-                    params.palette = quantiloom::DisplayPalette::Ironbow;
-                } else if (name == QLatin1String("rainbow")) {
-                    params.palette = quantiloom::DisplayPalette::Rainbow;
-                } else if (name == QLatin1String("viridis")) {
-                    params.palette = quantiloom::DisplayPalette::Viridis;
-                } else {
+                const auto palette = quantiloom::DisplayPaletteFromName(
+                    args.value(QStringLiteral("palette")).toString().toStdString());
+                if (!palette) {
                     return mcp::ToolResult::Error(
                         "palette must be grey, grey_inverted, ironbow, rainbow or viridis");
+                }
+                params.palette = *palette;
+            }
+            if (args.contains(QStringLiteral("exposure"))) {
+                params.exposure = static_cast<float>(
+                    args.value(QStringLiteral("exposure")).toDouble(params.exposure));
+                if (!(params.exposure > 0.0f)) {
+                    return mcp::ToolResult::Error("exposure must be above 0");
+                }
+            }
+            if (args.contains(QStringLiteral("contrast"))) {
+                params.contrast = static_cast<float>(
+                    args.value(QStringLiteral("contrast")).toDouble(params.contrast));
+                if (!(params.contrast > 1.0f)) {
+                    return mcp::ToolResult::Error("contrast must be above 1");
                 }
             }
             if (args.contains(QStringLiteral("clip_limit"))) {
                 params.clipLimit = static_cast<float>(
                     args.value(QStringLiteral("clip_limit")).toDouble(params.clipLimit));
+                if (!(params.clipLimit >= 1.0f)) {
+                    return mcp::ToolResult::Error("clip_limit must be at least 1");
+                }
             }
-            if (args.contains(QStringLiteral("tile_size"))) {
-                params.tileSize =
-                    args.value(QStringLiteral("tile_size")).toInt(params.tileSize);
+            if (args.contains(QStringLiteral("tiles"))) {
+                params.tileSize = args.value(QStringLiteral("tiles")).toInt(params.tileSize);
+                if (params.tileSize < 1 || params.tileSize > 64) {
+                    return mcp::ToolResult::Error("tiles must be between 1 and 64");
+                }
+            }
+            if (args.contains(QStringLiteral("luminance_only"))) {
+                params.luminanceOnly = args.value(QStringLiteral("luminance_only")).toBool();
             }
             if (args.contains(QStringLiteral("percentile_low"))) {
                 params.percentileLow = static_cast<float>(
@@ -2355,28 +2401,30 @@ void MainWindow::registerMcpTools() {
                 params.percentileHigh = static_cast<float>(
                     args.value(QStringLiteral("percentile_high")).toDouble(params.percentileHigh));
             }
-            if (args.contains(QStringLiteral("luminance_only"))) {
-                params.luminanceOnly =
-                    args.value(QStringLiteral("luminance_only")).toBool();
+            if (!(params.percentileLow >= 0.0f && params.percentileLow < params.percentileHigh &&
+                  params.percentileHigh <= 100.0f)) {
+                return mcp::ToolResult::Error(
+                    "the percentile window must satisfy 0 <= percentile_low < percentile_high <= 100");
             }
 
-            applyDisplayEnhancement(params);
+            requestDisplayMapping(params);
 
-            static constexpr const char* kToneNames[] = {"linear", "equalize", "clahe"};
-            static constexpr const char* kPaletteNames[] = {"grey", "grey_inverted", "ironbow",
-                                                            "rainbow", "viridis"};
-            const quantiloom::DisplayEnhancementParams& now = m_displayParams;
+            const quantiloom::DisplayMappingParams now = m_viewport->displayMapping();
+            const QString resolved = resolvedDisplayToneName(
+                now, m_viewport->spectralMode(), m_viewport->sensorEnabled());
             QJsonObject out;
-            out["enabled"] = now.enabled;
-            out["tone_mode"] = QLatin1String(kToneNames[static_cast<int>(now.toneMode)]);
-            out["palette"] = QLatin1String(kPaletteNames[static_cast<int>(now.palette)]);
+            out["tone"] = QString::fromStdString(quantiloom::DisplayMapToneName(now.tone));
+            out["resolved_tone"] = resolved;
+            out["palette"] = QString::fromStdString(quantiloom::DisplayPaletteName(now.palette));
+            out["exposure"] = now.exposure;
+            out["contrast"] = now.contrast;
             out["clip_limit"] = now.clipLimit;
-            out["tile_size"] = now.tileSize;
+            out["tiles"] = now.tileSize;
+            out["luminance_only"] = now.luminanceOnly;
             out["percentile_low"] = now.percentileLow;
             out["percentile_high"] = now.percentileHigh;
-            out["luminance_only"] = now.luminanceOnly;
-            out["globally_monotone"] = now.toneMode != quantiloom::DisplayToneMode::Clahe;
-            out["session_only"] = true;
+            out["globally_monotone"] =
+                resolved != QLatin1String("local") && resolved != QLatin1String("clahe");
             return Json(out);
         };
         add(tool);

@@ -564,6 +564,47 @@ QString vertexColorModeId(quantiloom::VertexColorMode mode) {
 }
 
 // ============================================================================
+// Display mapping
+// ============================================================================
+
+QVector<quantiloom::DisplayMapTone> displayMapTones() {
+    using quantiloom::DisplayMapTone;
+    return {DisplayMapTone::Auto,  DisplayMapTone::Scale,    DisplayMapTone::Fixed,
+            DisplayMapTone::Local, DisplayMapTone::Equalize, DisplayMapTone::Clahe};
+}
+
+QString displayMapToneLabel(quantiloom::DisplayMapTone tone) {
+    using quantiloom::DisplayMapTone;
+    switch (tone) {
+        case DisplayMapTone::Auto:     return Tr::tr("Auto (by band)");
+        case DisplayMapTone::Scale:    return Tr::tr("Scale");
+        case DisplayMapTone::Fixed:    return Tr::tr("Fixed exposure");
+        case DisplayMapTone::Local:    return Tr::tr("Local");
+        case DisplayMapTone::Equalize: return Tr::tr("Equalize");
+        case DisplayMapTone::Clahe:    return Tr::tr("CLAHE");
+    }
+    return {};
+}
+
+QVector<quantiloom::DisplayPalette> displayPalettes() {
+    using quantiloom::DisplayPalette;
+    return {DisplayPalette::Grey, DisplayPalette::GreyInverted, DisplayPalette::Ironbow,
+            DisplayPalette::Rainbow, DisplayPalette::Viridis};
+}
+
+QString displayPaletteLabel(quantiloom::DisplayPalette palette) {
+    using quantiloom::DisplayPalette;
+    switch (palette) {
+        case DisplayPalette::Grey:         return Tr::tr("Greyscale (white-hot)");
+        case DisplayPalette::GreyInverted: return Tr::tr("Inverted (black-hot)");
+        case DisplayPalette::Ironbow:      return Tr::tr("Ironbow");
+        case DisplayPalette::Rainbow:      return Tr::tr("Rainbow (false colour)");
+        case DisplayPalette::Viridis:      return Tr::tr("Viridis (perceptually uniform)");
+    }
+    return {};
+}
+
+// ============================================================================
 // Stable identifiers
 // ============================================================================
 //

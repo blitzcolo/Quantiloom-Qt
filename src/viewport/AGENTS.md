@@ -87,11 +87,15 @@ showing a value read from a previous image. So a new setter that changes what th
 accumulation holds must go through `resetAccumulation()` rather than call the SDK's
 `ResetAccumulation()` directly — that skips both.
 
-Display-stage setters are the deliberate exception. CLAHE changes how the
-accumulation is *shown*, not what it holds, so `setDisplayEnhancement` calls
+Display-stage setters are the deliberate exception. The display mapping (tone operator,
+palette and their parameters) changes how the accumulation is *shown*, not what it holds,
+so `setDisplayMapping` calls
 `requestDisplayReprocess()` instead: it arms a one-shot flag and asks for a frame, and
 `renderFrame()` routes that frame through the SDK's `ReprocessAccumulated()` —
-post-processing re-run over the unchanged accumulation, no sample added. Turning the
+post-processing re-run over the unchanged accumulation, no sample added. The stored
+mapping is replayed after a scene load and a context rebuild like the other settings, and
+on a fresh open it is read back from `GetDisplayMapping()`, because `ApplyConfig` sets it
+from the document's `preview_*` keys. Turning the
 camera *off* is display-stage the same way. The physical camera has three tiers:
 `reprocessCameraDisplay()` (`UpdateCameraDisplayConfig`) re-runs the display half of
 the ISP over the last completed acquisition, with no ray retraced and the acquisition

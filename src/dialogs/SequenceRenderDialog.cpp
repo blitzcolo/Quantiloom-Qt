@@ -440,9 +440,9 @@ bool SequenceRenderDialog::writeFrame(const quantiloom::OfflineRenderOutput& out
     // Read before anything is written: a frame whose preview cannot be built
     // should not leave its EXR behind. onStartOrCancel() has already refused a
     // misspelt operator, so this is the same check made where the value is used.
-    const auto tone = quantiloom::ReadPreviewToneParams(config);
-    if (!tone) {
-        if (error != nullptr) *error = QString::fromStdString(tone.error());
+    const auto mapping = quantiloom::ReadDisplayMapping(config);
+    if (!mapping) {
+        if (error != nullptr) *error = QString::fromStdString(mapping.error());
         return false;
     }
 
@@ -490,7 +490,7 @@ bool SequenceRenderDialog::writeFrame(const quantiloom::OfflineRenderOutput& out
         QStringLiteral(".png");
     std::optional<quantiloom::Image> built;
     if (!(products && products->display)) {
-        built = quantiloom::BuildPreviewImage(output.radiance, mode, tone.value());
+        built = quantiloom::BuildPreviewImage(output.radiance, mode, mapping.value());
     }
     const quantiloom::Image& preview = built ? *built : products->display->image;
     if (!write(pngPath, preview, true)) {
@@ -762,9 +762,9 @@ void SequenceRenderDialog::onStartOrCancel() {
     // the base TOML answers for every frame. A TOML that does not parse is
     // reported by the frame that parses it.
     if (const auto base = quantiloom::Config::Parse(baseToml.toStdString()); base.has_value()) {
-        if (const auto tone = quantiloom::ReadPreviewToneParams(base.value()); !tone) {
+        if (const auto mapping = quantiloom::ReadDisplayMapping(base.value()); !mapping) {
             QMessageBox::warning(this, tr("Sequence Failed"),
-                                 QString::fromStdString(tone.error()));
+                                 QString::fromStdString(mapping.error()));
             return;
         }
     }

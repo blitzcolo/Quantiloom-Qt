@@ -23,6 +23,7 @@
 #include <string>
 
 #include <core/Types.hpp>
+#include <renderer/DisplayControl.hpp>
 #include <scene/Scene.hpp>
 
 namespace catalog {
@@ -151,5 +152,22 @@ struct QualityPreset {
 /// The identifier for the mode a loaded scene was configured with, so what
 /// the SDK resolved is shown in the same vocabulary the document is written in.
 [[nodiscard]] QString vertexColorModeId(quantiloom::VertexColorMode mode);
+
+// ============================================================================
+// Display mapping
+// ============================================================================
+
+/// Every tone operator, in display order. The Display Mapping panel's combo,
+/// the View menu and the status bar all read this one vocabulary.
+[[nodiscard]] QVector<quantiloom::DisplayMapTone> displayMapTones();
+
+/// Translated name of a tone operator, e.g. "Fixed exposure".
+[[nodiscard]] QString displayMapToneLabel(quantiloom::DisplayMapTone tone);
+
+/// Every palette, in display order.
+[[nodiscard]] QVector<quantiloom::DisplayPalette> displayPalettes();
+
+/// Translated name of a palette, e.g. "Greyscale (white-hot)".
+[[nodiscard]] QString displayPaletteLabel(quantiloom::DisplayPalette palette);
 
 } // namespace catalog

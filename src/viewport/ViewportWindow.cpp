@@ -225,6 +225,10 @@ quantiloom::PathControls ViewportWindow::pathControls() const {
     return m_renderer ? m_renderer->pathControls() : quantiloom::PathControls{};
 }
 
+quantiloom::DisplayMappingParams ViewportWindow::displayMapping() const {
+    return m_renderer ? m_renderer->displayMapping() : quantiloom::DisplayMappingParams{};
+}
+
 quantiloom::SkyDistribution ViewportWindow::skyDistribution() const {
     return m_renderer ? m_renderer->skyDistribution() : quantiloom::SkyDistribution::Isotropic;
 }
@@ -525,9 +529,8 @@ const quantiloom::camera::CameraConfig& ViewportWindow::cameraConfig() const {
     return m_renderer ? m_renderer->cameraConfig() : kEmpty;
 }
 
-void ViewportWindow::setDisplayEnhancement(
-    const quantiloom::DisplayEnhancementParams& params) {
-    withRenderer([&params](ViewportRenderer& r) { r.setDisplayEnhancement(params); });
+void ViewportWindow::setDisplayMapping(const quantiloom::DisplayMappingParams& params) {
+    withRenderer([&params](ViewportRenderer& r) { r.setDisplayMapping(params); });
 }
 
 // ============================================================================

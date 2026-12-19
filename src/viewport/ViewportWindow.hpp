@@ -298,6 +298,7 @@ public:
     float skyTurbidity() const;
     quantiloom::PragueSkyParams pragueSky() const;
     quantiloom::PathControls pathControls() const;
+    [[nodiscard]] quantiloom::DisplayMappingParams displayMapping() const;
     quantiloom::SpectralMode spectralMode() const;
     float wavelength() const;
     quantiloom::AtmosphereNNConfig atmosphericConfig() const;
@@ -454,7 +455,7 @@ public:
         quantiloom::ThermalSensitivityParameter parameter, double step);
 
     // ========================================================================
-    // Display Enhancement
+    // Display Mapping
     // ========================================================================
 
     /**
@@ -462,7 +463,7 @@ public:
      * @param params see DisplayControl.hpp -- a contrast stage and a colour
      *               stage, which compose independently
      */
-    void setDisplayEnhancement(const quantiloom::DisplayEnhancementParams& params);
+    void setDisplayMapping(const quantiloom::DisplayMappingParams& params);
 
     // ========================================================================
     // Viewport Overlay

@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuantiloomQt
-    VERSION 0.15.5
+    VERSION 0.16.0
     DESCRIPTION "Qt6 GUI for libQuantiloom"
     LANGUAGES CXX
 )
@@ -140,9 +140,9 @@ message(STATUS "Using Quantiloom SDK: ${QUANTILOOM_SDK_DIR}")
 # and the minimum here is the release this tree was last built and reviewed against.
 # macOS is Metal-only: MetalInterop replaces VulkanInterop.
 if(APPLE)
-    find_package(Quantiloom 0.15.5 REQUIRED COMPONENTS MetalInterop)
+    find_package(Quantiloom 0.16.0 REQUIRED COMPONENTS MetalInterop)
 else()
-    find_package(Quantiloom 0.15.5 REQUIRED COMPONENTS VulkanInterop)
+    find_package(Quantiloom 0.16.0 REQUIRED COMPONENTS VulkanInterop)
 endif()
 message(STATUS "Found Quantiloom: ${Quantiloom_VERSION}")
 
@@ -315,8 +315,8 @@ set(GUI_SOURCES
     src/panels/ThermalPanel.hpp
     src/panels/TimelinePanel.cpp
     src/panels/TimelinePanel.hpp
-    src/panels/DisplayEnhancementPanel.cpp
-    src/panels/DisplayEnhancementPanel.hpp
+    src/panels/DisplayMappingPanel.cpp
+    src/panels/DisplayMappingPanel.hpp
     src/panels/SpectralMaterialGenPanel.cpp
     src/panels/SpectralMaterialGenPanel.hpp
     src/panels/PropertiesPanel.cpp

@@ -79,7 +79,13 @@ Translate consistently. Left column is the source term, right is the Chinese to 
 | atmosphere | 大气 |
 | resolution | 分辨率 |
 | gizmo | 变换手柄 |
-| display enhancement | 显示增强 |
+| display mapping | 显示映射 |
+| tone operator | 色调算子 |
+| palette | 调色板 |
+| exposure | 曝光 |
+| contrast | 对比度 |
+| local tone mapping | 局部色调映射 |
+| equalize (histogram equalization) | 直方图均衡 |
 | debug visualization | 调试可视化 |
 | screenshot / export image | 截图 / 导出图像 |
 | timeline | 时间轴 |

@@ -594,7 +594,7 @@ public:
     void setDebugParameter(quantiloom::u32 value);
 
     // ========================================================================
-    // Display Enhancement
+    // Display Mapping
     // ========================================================================
 
     /**
@@ -602,13 +602,13 @@ public:
      *
      * The only tone mapping there is: without it an infrared render, whose
      * radiance sits two orders of magnitude below the displayable range, is
-     * black. See DisplayControl.hpp for what the modes mean.
+     * black. See DisplayControl.hpp for what the modes mean. Display stage:
+     * the accumulation is re-shown, never reset.
      */
-    void setDisplayEnhancement(const quantiloom::DisplayEnhancementParams& params);
+    void setDisplayMapping(const quantiloom::DisplayMappingParams& params);
 
-    bool isDisplayEnhancementEnabled() const { return m_displayParams.enabled; }
-    [[nodiscard]] const quantiloom::DisplayEnhancementParams& displayEnhancementParams() const {
-        return m_displayParams;
+    [[nodiscard]] const quantiloom::DisplayMappingParams& displayMapping() const {
+        return m_displayMapping;
     }
 
 private:
@@ -873,8 +873,7 @@ private:
     /// above: replaying nothing would leave the one the document names.
     bool m_solarLutCleared = false;
 
-    // Display enhancement (CLAHE)
-    quantiloom::DisplayEnhancementParams m_displayParams;
+    quantiloom::DisplayMappingParams m_displayMapping;
 
     /// Run @p work against the context on a worker thread while this thread
     /// keeps its event loop turning, and return when it is done. Past a short

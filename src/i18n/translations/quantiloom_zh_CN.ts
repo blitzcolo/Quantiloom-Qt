@@ -826,6 +826,155 @@ May cause colour shifts.</source>
     </message>
 </context>
 <context>
+    <name>DisplayMappingPanel</name>
+    <message>
+        <source>Display Mapping</source>
+        <translation>显示映射</translation>
+    </message>
+    <message>
+        <source>The only tone mapping the viewport has. An infrared render sits far below the displayable range and is black without it. The mapping is saved in the scene file and the PNG beside every EXR uses it too; the EXR and the readouts keep their raw values.</source>
+        <translation>视口里唯一的色调映射。红外渲染的量级远低于可显示范围，不映射就是一片黑。该映射随场景文件保存，每个 EXR 旁的 PNG 也使用它；EXR 与读数保留原始数值。</translation>
+    </message>
+    <message>
+        <source>Auto: the camera&apos;s own display</source>
+        <translation>自动：相机自带的显示</translation>
+    </message>
+    <message>
+        <source>Auto: Local (colour image)</source>
+        <translation>自动：局部色调映射（彩色图像）</translation>
+    </message>
+    <message>
+        <source>Auto: Scale (band)</source>
+        <translation>自动：缩放（波段）</translation>
+    </message>
+    <message>
+        <source>Display Settings</source>
+        <translation>显示设置</translation>
+    </message>
+    <message>
+        <source>Tone operator:</source>
+        <translation>色调算子：</translation>
+    </message>
+    <message>
+        <source>How the render&apos;s range is mapped to the screen.
+Auto: Local for a colour image, Scale for a band.
+Scale, Fixed and Equalize map the whole image the same way, so equal values stay equally bright — what a thermogram needs.
+Local and CLAHE are not monotone across the frame: read no radiance or temperature off them.
+The EXR and the readouts are unaffected. The PNG beside every EXR uses the same mapping, except CLAHE, which the PNG writes as Equalize.</source>
+        <translation>渲染结果的范围如何映射到屏幕。
+自动：彩色图像用局部色调映射，波段用缩放。
+缩放、固定曝光与直方图均衡对整幅图用同一套映射，相同数值就保持相同亮度——热图需要的正是这一点。
+局部色调映射与 CLAHE 在整幅画面上不是单调的：不要从中读取辐亮度或温度。
+EXR 与读数不受影响。每个 EXR 旁的 PNG 使用同一映射，唯独 CLAHE，PNG 按直方图均衡写出。</translation>
+    </message>
+    <message>
+        <source>Palette:</source>
+        <translation>调色板：</translation>
+    </message>
+    <message>
+        <source>Colouring only — it changes no contrast.
+Anything but greyscale replaces the image&apos;s own colour, which is what false colour means.</source>
+        <translation>仅着色，不改变任何对比度。
+除灰度外都会替换图像本身的颜色——伪彩色就是这个意思。</translation>
+    </message>
+    <message>
+        <source>Exposure:</source>
+        <translation>曝光：</translation>
+    </message>
+    <message>
+        <source>Fixed exposure: the multiplier on radiance. 1 shows the raw radiance, with 1.0 as white.</source>
+        <translation>固定曝光：辐亮度的倍率。1 表示原始辐亮度，1.0 显示为白色。</translation>
+    </message>
+    <message>
+        <source>Contrast:</source>
+        <translation>对比度：</translation>
+    </message>
+    <message>
+        <source>Local, colour image: the largest brightest-to-darkest ratio of the large-scale lighting that is kept on screen.</source>
+        <translation>局部色调映射、彩色图像：屏幕上保留的大尺度光照最亮与最暗之比的上限。</translation>
+    </message>
+    <message>
+        <source>Range window:</source>
+        <translation>范围窗口：</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>至</translation>
+    </message>
+    <message>
+        <source>Low percentile of the range to map from. Above zero, so a single cold pixel does not decide what the rest of the image looks like.</source>
+        <translation>映射范围下端所取的百分位。取大于零的值，免得单个冷像素决定其余画面的样子。</translation>
+    </message>
+    <message>
+        <source>High percentile of the range to map to. Below 100 for the same reason.</source>
+        <translation>映射范围上端所取的百分位。低于 100，理由同上。</translation>
+    </message>
+    <message>
+        <source>Clip limit:</source>
+        <translation>对比度截断：</translation>
+    </message>
+    <message>
+        <source>How far equalization may push contrast.
+1.0 = no clipping (full equalization)
+2.0-4.0 = typical range for infrared</source>
+        <translation>均衡最多能把对比度推到多高。
+1.0 = 不裁剪（完全均衡）
+2.0-4.0 = 红外常用范围</translation>
+    </message>
+    <message>
+        <source>Tile grid:</source>
+        <translation>分块网格：</translation>
+    </message>
+    <message>
+        <source>4 × 4 tiles</source>
+        <translation>4 × 4 块</translation>
+    </message>
+    <message>
+        <source>8 × 8 tiles (default)</source>
+        <translation>8 × 8 块（默认）</translation>
+    </message>
+    <message>
+        <source>16 × 16 tiles</source>
+        <translation>16 × 16 块</translation>
+    </message>
+    <message>
+        <source>32 × 32 tiles</source>
+        <translation>32 × 32 块</translation>
+    </message>
+    <message>
+        <source>How many tiles CLAHE divides the image into, per axis.
+More tiles = more local contrast.
+Fewer tiles = more global contrast.</source>
+        <translation>CLAHE 在每个方向上将图像分成多少块。
+块越多 = 局部对比度越强。
+块越少 = 越接近全局对比度。</translation>
+    </message>
+    <message>
+        <source>Processing mode</source>
+        <translation>处理方式</translation>
+    </message>
+    <message>
+        <source>Luminance only (recommended)</source>
+        <translation>仅亮度通道（推荐）</translation>
+    </message>
+    <message>
+        <source>Map the luminance and scale the channels by the result,
+preserving colour information.</source>
+        <translation>映射亮度，再按结果缩放各通道，
+保留颜色信息。</translation>
+    </message>
+    <message>
+        <source>All channels</source>
+        <translation>所有通道</translation>
+    </message>
+    <message>
+        <source>Map each RGB channel independently.
+May cause colour shifts.</source>
+        <translation>对 RGB 各通道独立映射。
+可能造成偏色。</translation>
+    </message>
+</context>
+<context>
     <name>FusionExportDialog</name>
     <message>
         <source>Default reference pairs</source>
@@ -1281,8 +1430,8 @@ May cause colour shifts.</source>
         <translation>太阳与天空强度</translation>
     </message>
     <message>
-        <source>ASTM G-173 is an absolute spectrum — 900 W/m² direct, 1000 W/m² global. Normalising divides both curves by the sun&apos;s luminance (%1) and discards the absolute scale this mode exists to report. The spectral path is already exposed for it; use display enhancement if the viewport reads dark.</source>
-        <translation>ASTM G-173 是绝对光谱——直射 900 W/m²，总辐射 1000 W/m²。归一化会把两条曲线同时除以太阳亮度（%1），丢弃本模式本就要报告的绝对量级。光谱路径的曝光已经与之匹配；若视口偏暗，请改用显示增强。</translation>
+        <source>ASTM G-173 is an absolute spectrum — 900 W/m² direct, 1000 W/m² global. Normalising divides both curves by the sun&apos;s luminance (%1) and discards the absolute scale this mode exists to report. The spectral path is already exposed for it; use display mapping if the viewport reads dark.</source>
+        <translation>ASTM G-173 是绝对光谱——直射 900 W/m²，总辐射 1000 W/m²。归一化会把两条曲线同时除以太阳亮度（%1），丢弃本模式本就要报告的绝对量级。光谱路径的曝光已经与之匹配；若视口偏暗，请改用显示映射。</translation>
     </message>
     <message>
         <source>This spectral mode has no illuminant spectrum, but the sun or sky strength is not zero. Without a spectrum they light nothing — the renderer will not substitute a standard spectrum, and the command-line renderer refuses the scene. Choose a spectrum to light it, or set both strengths to 0 for a scene lit only by its own emissive materials.</source>
@@ -2098,16 +2247,16 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
         <translation>把屏幕上那一时刻每个三角面解出的温度写出来，并附上求解实际使用的材质物性。</translation>
     </message>
     <message>
-        <source>Write the accumulated render without display enhancement.</source>
-        <translation>写出累积得到的渲染结果，不含显示增强。</translation>
+        <source>Write the accumulated render without display mapping.</source>
+        <translation>写出累积得到的渲染结果，不含显示映射。</translation>
     </message>
     <message>
         <source>Save Screensho&amp;t (as displayed)</source>
         <translation>保存截图（所见即所得）(&amp;T)</translation>
     </message>
     <message>
-        <source>Write what the viewport shows, display enhancement included.</source>
-        <translation>写出视口当前显示的画面，含显示增强。</translation>
+        <source>Write what the viewport shows, display mapping included.</source>
+        <translation>写出视口当前显示的画面，含显示映射。</translation>
     </message>
     <message>
         <source>&amp;Transform</source>
@@ -3281,6 +3430,18 @@ Remove it from the recent files?</source>
         <source>Which radiance terms the primary vertex keeps. Unticking some takes the render apart and changes the image on purpose; RGB mode has no term split</source>
         <translation>首个顶点保留哪些辐亮度分量。取消勾选一些会把渲染结果拆开，并有意改变图像；RGB 模式没有分量拆分</translation>
     </message>
+    <message>
+        <source>Display mapping: %1, %2</source>
+        <translation>显示映射：%1，%2</translation>
+    </message>
+    <message>
+        <source>Display mapping</source>
+        <translation>显示映射</translation>
+    </message>
+    <message>
+        <source>Display &amp;Mapping</source>
+        <translation>显示映射(&amp;M)</translation>
+    </message>
 </context>
 <context>
     <name>MaterialEditorPanel</name>
@@ -3896,13 +4057,13 @@ Replace the curves?</source>
     </message>
     <message>
         <source>Screenshots are written as a matching pair, named YYYY-MM-DD_HH-MM-SS-mmm:
-• EXR — the displayed image at full precision, including display enhancement
+• EXR — the displayed image at full precision, including display mapping
 • PNG — an 8-bit sRGB preview
-File → Export Image writes the unenhanced render instead.</source>
+File → Export Image writes the unmapped render instead.</source>
         <translation>截图成对写出，文件名格式为 YYYY-MM-DD_HH-MM-SS-mmm：
-• EXR —— 视口所显示画面的全精度版本，含显示增强
+• EXR —— 视口所显示画面的全精度版本，含显示映射
 • PNG —— 8 位 sRGB 预览图
-「文件 → 导出图像」写出的则是未经增强的渲染结果。</translation>
+「文件 → 导出图像」写出的则是未经映射的渲染结果。</translation>
     </message>
     <message>
         <source>Select screenshot save location</source>
@@ -4068,8 +4229,8 @@ Pick a node or a material in the scene tree.</source>
         <translation>模型的顶点颜色（glTF COLOR_0）是否为表面染色。Minecraft 导出的场景在其中保存草、树叶和水的群系染色。更改后会重新载入场景。</translation>
     </message>
     <message>
-        <source>Display Enhancement</source>
-        <translation>显示增强</translation>
+        <source>Display Mapping</source>
+        <translation>显示映射</translation>
     </message>
     <message>
         <source>Actions</source>
@@ -4088,8 +4249,8 @@ Pick a node or a material in the scene tree.</source>
         <translation>导出图像...</translation>
     </message>
     <message>
-        <source>Save the raw render, without display enhancement</source>
-        <translation>保存原始渲染结果，不含显示增强</translation>
+        <source>Save the raw render, without display mapping</source>
+        <translation>保存原始渲染结果，不含显示映射</translation>
     </message>
     <message>
         <source>Export EXR when the target is reached</source>
@@ -7237,6 +7398,50 @@ Right-drag orbits the camera, middle-drag pans, the wheel zooms; G/R/T switch tr
     <message>
         <source>Off</source>
         <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Auto (by band)</source>
+        <translation>自动（按波段）</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>缩放</translation>
+    </message>
+    <message>
+        <source>Fixed exposure</source>
+        <translation>固定曝光</translation>
+    </message>
+    <message>
+        <source>Local</source>
+        <translation>局部色调映射</translation>
+    </message>
+    <message>
+        <source>Equalize</source>
+        <translation>直方图均衡</translation>
+    </message>
+    <message>
+        <source>CLAHE</source>
+        <translation>CLAHE</translation>
+    </message>
+    <message>
+        <source>Greyscale (white-hot)</source>
+        <translation>灰度（白热）</translation>
+    </message>
+    <message>
+        <source>Inverted (black-hot)</source>
+        <translation>反相（黑热）</translation>
+    </message>
+    <message>
+        <source>Ironbow</source>
+        <translation>铁红</translation>
+    </message>
+    <message>
+        <source>Rainbow (false colour)</source>
+        <translation>彩虹（伪彩色）</translation>
+    </message>
+    <message>
+        <source>Viridis (perceptually uniform)</source>
+        <translation>Viridis（感知均匀）</translation>
     </message>
 </context>
 <context>

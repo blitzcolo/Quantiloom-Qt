@@ -36,6 +36,7 @@
 #include <postprocess/Thermography.hpp>
 #include <renderer/DisplayControl.hpp>
 #include <renderer/Pick.hpp>
+#include <renderer/DisplayControl.hpp>
 #include <renderer/PathControls.hpp>
 #include <renderer/ThermalControl.hpp>
 
@@ -84,7 +85,7 @@ class SpectralLibraryPanel;
 class DebugVisualizationPanel;
 class AtmosphericPanel;
 class SensorPanel;
-class DisplayEnhancementPanel;
+class DisplayMappingPanel;
 class SpectralMaterialGenPanel;
 class ComparisonPanel;
 class ThermalPanel;
@@ -299,7 +300,6 @@ private:
     /// box both come here, and the choice is remembered across sessions.
     void applyAutoExport(bool enabled);
     void updateEditModeLabel();
-    void applyDisplayEnhancementEnabled(bool enabled);
     void applyGridVisible(bool visible);
     void applySunDiskVisible(bool visible);
     void applyMotionAdaptiveResolution(bool enabled);
@@ -421,10 +421,17 @@ private:
     /// The sky the surfaces radiate against for air at @p airTemperatureK, in
     /// the order ResolveRenderConfig decides it.
     [[nodiscard]] double derivedSkyTemperatureK(double airTemperatureK) const;
-    /// The tone operator and palette the viewport is displayed with. Session
-    /// state rather than document state: it is a way of looking at the render,
-    /// not a property of the scene, so it is never written to the config.
-    void applyDisplayEnhancement(const quantiloom::DisplayEnhancementParams& params);
+    /// The single place the display mapping -- tone operator, palette and their
+    /// parameters -- is applied: renderer, Display Mapping panel and status
+    /// line. Document state ([renderer] preview_*), because the PNG beside every
+    /// EXR is written with it too. The panel, the View ▸ Display Mapping menu
+    /// and ql_set_display_mapping all enter through requestDisplayMapping(),
+    /// which adds the history entry.
+    void applyDisplayMapping(const quantiloom::DisplayMappingParams& params);
+    void requestDisplayMapping(const quantiloom::DisplayMappingParams& params);
+    /// What Auto resolves to, and which controls apply, follow the spectral
+    /// mode and the camera simulation; both dispatchers call this.
+    void updateDisplayMappingContext();
     void applyCameraPose(const glm::vec3& position, const glm::vec3& target);
     void applyCameraFov(float fovYDegrees);
     void applyMaterial(int index, const quantiloom::Material& material);
@@ -686,13 +693,12 @@ private:
     DebugVisualizationPanel* m_debugVisualizationPanel = nullptr;
     AtmosphericPanel* m_atmosphericPanel = nullptr;
     SensorPanel* m_sensorPanel = nullptr;
-    DisplayEnhancementPanel* m_displayEnhancementPanel = nullptr;
+    DisplayMappingPanel* m_displayMappingPanel = nullptr;
     SpectralMaterialGenPanel* m_spectralMaterialGenPanel = nullptr;
     ComparisonPanel* m_comparisonPanel = nullptr;
     ThermalPanel* m_thermalPanel = nullptr;
     TimelinePanel* m_timelinePanel = nullptr;
 
-    // Display enhancement (CLAHE) settings
     /// The analytic sky's humidity, which LightingParams has no room for: it
     /// carries the derived emissivity instead. Held here so a save can write
     /// what the file said and a reload can put it back.
@@ -775,8 +781,6 @@ private:
 
     bool m_thermographyEnabled = false;
     quantiloom::ThermographyParams m_thermographyParams;
-
-    quantiloom::DisplayEnhancementParams m_displayParams;
 
     // Status bar widgets
     QLabel* m_statusLabel = nullptr;
@@ -917,7 +921,9 @@ private:
     QAction* m_debugReferenceAction = nullptr;
     QAction* m_aboutAction = nullptr;
     QAction* m_aboutQtAction = nullptr;
-    QAction* m_displayEnhancementAction = nullptr;
+    QMenu* m_displayMappingMenu = nullptr;
+    QActionGroup* m_displayToneGroup = nullptr;
+    QActionGroup* m_displayPaletteGroup = nullptr;
     QAction* m_showGridAction = nullptr;
     QAction* m_showSunDiskAction = nullptr;
     QAction* m_motionAdaptiveResolutionAction = nullptr;

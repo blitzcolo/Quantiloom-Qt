@@ -72,6 +72,18 @@ names in bit order when not 0, which is every term; `sky_estimator = "traced"`;
 acquire it. The names are the SDK's (`RadianceTermFromName` / `RadianceTermNames`) and
 `src/PathControlNames.hpp`'s; a mask with every bit set is spelled 0, never written out.
 
+The eight display-mapping keys of `[renderer]` -- `preview_tonemap`, `preview_palette`,
+`preview_exposure`, `preview_contrast`, `preview_clip_limit`, `preview_tiles`,
+`preview_percentiles = [low, high]`, `preview_luminance_only` -- are in this group as one
+`quantiloom::DisplayMappingParams` (`SceneConfig::displayMapping`), owned by the Display Mapping
+panel and the View ▸ Display Mapping menu, through `MainWindow::applyDisplayMapping`.
+`extractSceneConfig()` reads them with the SDK's `ReadDisplayMapping` (an invalid value is
+logged and the defaults kept, so the document still opens); after `ApplyConfig` the window seeds
+from the renderer's `GetDisplayMapping()`. The writer emits each only when it differs from the
+default `DisplayMappingParams`, with the names `DisplayMapToneName` / `DisplayPaletteName` give,
+so a file that never named one does not acquire it. The same keys drive the PNG beside every
+EXR, which is why the mapping is part of the document rather than a viewing aid.
+
 `thermal.sun_occlusion` and `thermal.sky_occlusion` are in this group too, owned by two
 checkboxes on the Thermal panel (`m_thermalSunOcclusion` / `m_thermalSkyOcclusion` carry them
 between a load and the panel, as `m_thermalSunCorrection` does). Each is written only when
@@ -111,9 +123,9 @@ fields (`resolution`, `spp`, `seed`, `output`, `environment_map`,
 `environment_map_enabled`, `enable_shadow_rays`), without the five path controls
 (`max_path_depth`, `radiance_terms`, `sky_estimator`, `sky_visibility`, `sky_portals`),
 which `SceneConfig::pathControls` owns and the writer emits from the struct -- carrying them
-too would write each twice -- and without `debug_mode`, which is session state.
-Everything else -- `enable_light_sampling`, `texture_lod`, `preview_tonemap`,
-`preview_contrast`, `preview_exposure` -- is written back as the document had it, and so is any key the SDK starts reading there later: the
+too would write each twice -- without the eight `preview_*` display-mapping keys, which
+`SceneConfig::displayMapping` owns the same way, and without `debug_mode`, which is session
+state. Everything else -- `enable_light_sampling`, `texture_lod` -- is written back as the document had it, and so is any key the SDK starts reading there later: the
 whole table is carried, not a list of names, so a new key in `ConfigResolve.cpp`
 needs nothing here. Before this, `[renderer]` was regenerated from the struct alone
 and every one of those keys was dropped by a save.
@@ -203,10 +215,9 @@ takes the spectral mode from the panel only when the loaded mode is one
 a cube cannot render progressively, so the viewport previews it as RGB — and taking
 the panel's answer rewrote `mode = "multispectral"` to `"rgb"` on the first save.
 
-Three things are deliberately **session state** and are not in the file:
+Two things are deliberately **session state** and are not in the file:
 
 - the debug visualization mode — a way of looking at the scene, not part of it;
-- display enhancement (CLAHE) — a viewing aid that does not change the rendered values;
 - the spectral generator's working set — anchor points are saved through its own CSV.
 
 If you add a panel value, decide which of the two lists it belongs in and say so here.

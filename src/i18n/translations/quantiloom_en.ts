@@ -732,6 +732,144 @@ May cause colour shifts.</source>
     </message>
 </context>
 <context>
+    <name>DisplayMappingPanel</name>
+    <message>
+        <source>Display Mapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The only tone mapping the viewport has. An infrared render sits far below the displayable range and is black without it. The mapping is saved in the scene file and the PNG beside every EXR uses it too; the EXR and the readouts keep their raw values.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto: the camera&apos;s own display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto: Local (colour image)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto: Scale (band)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tone operator:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How the render&apos;s range is mapped to the screen.
+Auto: Local for a colour image, Scale for a band.
+Scale, Fixed and Equalize map the whole image the same way, so equal values stay equally bright — what a thermogram needs.
+Local and CLAHE are not monotone across the frame: read no radiance or temperature off them.
+The EXR and the readouts are unaffected. The PNG beside every EXR uses the same mapping, except CLAHE, which the PNG writes as Equalize.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Palette:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colouring only — it changes no contrast.
+Anything but greyscale replaces the image&apos;s own colour, which is what false colour means.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed exposure: the multiplier on radiance. 1 shows the raw radiance, with 1.0 as white.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contrast:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local, colour image: the largest brightest-to-darkest ratio of the large-scale lighting that is kept on screen.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range window:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Low percentile of the range to map from. Above zero, so a single cold pixel does not decide what the rest of the image looks like.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>High percentile of the range to map to. Below 100 for the same reason.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip limit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far equalization may push contrast.
+1.0 = no clipping (full equalization)
+2.0-4.0 = typical range for infrared</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tile grid:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>4 × 4 tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>8 × 8 tiles (default)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>16 × 16 tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>32 × 32 tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How many tiles CLAHE divides the image into, per axis.
+More tiles = more local contrast.
+Fewer tiles = more global contrast.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Processing mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Luminance only (recommended)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map the luminance and scale the channels by the result,
+preserving colour information.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map each RGB channel independently.
+May cause colour shifts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>FusionExportDialog</name>
     <message>
         <source>Default reference pairs</source>
@@ -1105,7 +1243,7 @@ May cause colour shifts.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>ASTM G-173 is an absolute spectrum — 900 W/m² direct, 1000 W/m² global. Normalising divides both curves by the sun&apos;s luminance (%1) and discards the absolute scale this mode exists to report. The spectral path is already exposed for it; use display enhancement if the viewport reads dark.</source>
+        <source>ASTM G-173 is an absolute spectrum — 900 W/m² direct, 1000 W/m² global. Normalising divides both curves by the sun&apos;s luminance (%1) and discards the absolute scale this mode exists to report. The spectral path is already exposed for it; use display mapping if the viewport reads dark.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1931,7 +2069,7 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Write the accumulated render without display enhancement.</source>
+        <source>Write the accumulated render without display mapping.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1939,7 +2077,7 @@ Whether it is right depends on the render mode. RGB and the preview bands multip
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Write what the viewport shows, display enhancement included.</source>
+        <source>Write what the viewport shows, display mapping included.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3073,6 +3211,18 @@ Remove it from the recent files?</source>
         <source>Which radiance terms the primary vertex keeps. Unticking some takes the render apart and changes the image on purpose; RGB mode has no term split</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Display mapping: %1, %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display mapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display &amp;Mapping</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MaterialEditorPanel</name>
@@ -3648,9 +3798,9 @@ Replace the curves?</source>
     </message>
     <message>
         <source>Screenshots are written as a matching pair, named YYYY-MM-DD_HH-MM-SS-mmm:
-• EXR — the displayed image at full precision, including display enhancement
+• EXR — the displayed image at full precision, including display mapping
 • PNG — an 8-bit sRGB preview
-File → Export Image writes the unenhanced render instead.</source>
+File → Export Image writes the unmapped render instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3806,7 +3956,7 @@ Pick a node or a material in the scene tree.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Display Enhancement</source>
+        <source>Display Mapping</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3826,7 +3976,7 @@ Pick a node or a material in the scene tree.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save the raw render, without display enhancement</source>
+        <source>Save the raw render, without display mapping</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6805,6 +6955,50 @@ Right-drag orbits the camera, middle-drag pans, the wheel zooms; G/R/T switch tr
     </message>
     <message>
         <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto (by band)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed exposure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Equalize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CLAHE</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Greyscale (white-hot)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inverted (black-hot)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ironbow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rainbow (false colour)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Viridis (perceptually uniform)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -67,6 +67,9 @@ enum class CommandId {
     // The five [renderer] path-estimation keys: depth, radiance terms, sky
     // estimator, sky visibility and sky portals, as one snapshot.
     ModifyPathControls = 22,
+    // The [renderer] preview_* display mapping: tone operator, palette and
+    // their parameters, as one snapshot.
+    ModifyDisplayMapping = 23,
 };
 
 /**

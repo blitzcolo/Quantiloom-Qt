@@ -18,6 +18,7 @@ class QTextStream;
 #include <core/Config.hpp>
 #include <core/Types.hpp>
 #include <glm/glm.hpp>
+#include <renderer/DisplayControl.hpp>
 #include <renderer/GroundParams.hpp>
 #include <renderer/LightingParams.hpp>
 #include <renderer/PathControls.hpp>
@@ -274,8 +275,16 @@ struct SceneConfig {
     /// default, so a document that never named one does not acquire it. None of
     /// them is in rendererCarried.
     quantiloom::PathControls pathControls;
-    /// The rest of [renderer] -- enable_light_sampling, texture_lod, the
-    /// preview_* keys and whatever the SDK reads there next -- as the document
+    /// The eight preview_* keys -- preview_tonemap, preview_palette,
+    /// preview_exposure, preview_contrast, preview_clip_limit, preview_tiles,
+    /// preview_percentiles, preview_luminance_only -- which the Display Mapping
+    /// panel and the View menu own. Read with the SDK's ReadDisplayMapping (an
+    /// invalid value is reported and the defaults kept), written from the
+    /// struct, each only when it differs from the default. None of them is in
+    /// rendererCarried.
+    quantiloom::DisplayMappingParams displayMapping;
+    /// The rest of [renderer] -- enable_light_sampling, texture_lod and
+    /// whatever the SDK reads there next -- as the document
     /// had it, written back unread. Studio has no field for any of them and no
     /// reading of what they mean, which is ConfigResolve's; [renderer] is
     /// regenerated from this struct on save, so without it a key with no field

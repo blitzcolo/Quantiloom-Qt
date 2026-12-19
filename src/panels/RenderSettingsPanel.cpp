@@ -346,11 +346,11 @@ void RenderSettingsPanel::setupUi() {
 
     mainLayout->addWidget(pathGroup);
 
-    // --- display enhancement (hosted) -----------------------------------
+    // --- display mapping (hosted) ---------------------------------------
     m_displayGroup = new QGroupBox(this);
     m_displayLayout = new QVBoxLayout(m_displayGroup);
     m_displayLayout->setContentsMargins(0, 0, 0, 0);
-    bindText([this] { m_displayGroup->setTitle(tr("Display Enhancement")); });
+    bindText([this] { m_displayGroup->setTitle(tr("Display Mapping")); });
     m_displayGroup->setVisible(false);   // shown once a widget is installed
     mainLayout->addWidget(m_displayGroup);
 
@@ -380,7 +380,7 @@ void RenderSettingsPanel::setupUi() {
         m_resetBtn->setText(tr("Reset Accumulation"));
         m_resetBtn->setToolTip(tr("Clear accumulated samples and restart rendering"));
         m_exportBtn->setText(tr("Export Image..."));
-        m_exportBtn->setToolTip(tr("Save the raw render, without display enhancement"));
+        m_exportBtn->setToolTip(tr("Save the raw render, without display mapping"));
         m_autoExportCheck->setText(tr("Export EXR when the target is reached"));
         m_autoExportCheck->setToolTip(
             tr("Writes beside the open configuration, named after it and the sample count. "
@@ -451,7 +451,7 @@ void RenderSettingsPanel::retranslateUi() {
     updateVertexColorHint();
 }
 
-void RenderSettingsPanel::setDisplayEnhancementWidget(QWidget* widget) {
+void RenderSettingsPanel::setDisplayMappingWidget(QWidget* widget) {
     if (!widget) {
         return;
     }
