@@ -202,9 +202,9 @@ float ViewportWindow::cameraOrthoHeight() const {
     return m_renderer ? m_renderer->cameraOrthoHeight() : 2.0f;
 }
 
-void ViewportWindow::setSceneScale(float radius) {
+void ViewportWindow::setSceneScale(float contentRadius, float extentRadius) {
     if (m_renderer) {
-        m_renderer->setSceneScale(radius);
+        m_renderer->setSceneScale(contentRadius, extentRadius);
     }
 }
 

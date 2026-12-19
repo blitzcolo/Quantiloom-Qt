@@ -239,7 +239,7 @@ public:
     void frameBounds(const glm::vec3& min, const glm::vec3& max);
 
     /// See ViewportRenderer::setSceneScale.
-    void setSceneScale(float radius);
+    void setSceneScale(float contentRadius, float extentRadius);
 
     /// See ViewportRenderer::setCameraProjection.
     void setCameraProjection(bool orthographic, float orthoHeight);

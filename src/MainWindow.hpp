@@ -576,9 +576,13 @@ private:
     [[nodiscard]] static std::filesystem::path spectralDatabasePath(
         const QString& databaseId, bool basisFile);
     /// World-space AABB over every live node. False when there is nothing.
-    [[nodiscard]] bool computeSceneBounds(glm::vec3& outMin, glm::vec3& outMax) const;
-    /// Push the scene's extent to the renderer, which derives the navigation
-    /// speed and zoom limits from it.
+    /// @p contentOnly leaves out a backdrop -- the largest few nodes when they
+    /// are an order of magnitude larger than the rest, as a ground plane run
+    /// out to the horizon is -- so it bounds what is looked at.
+    [[nodiscard]] bool computeSceneBounds(glm::vec3& outMin, glm::vec3& outMax,
+                                          bool contentOnly = false) const;
+    /// Push the scene's content and full extents to the renderer, which
+    /// derives the zoom limits from them.
     void updateSceneScale();
     /// The single place the projection is switched: menu, config load and any
     /// future toolbar entry all come through here.

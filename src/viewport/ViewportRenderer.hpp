@@ -188,9 +188,12 @@ public:
     /// camera looks at, not where it looks from.
     void frameBounds(const glm::vec3& min, const glm::vec3& max);
 
-    /// The scene's bounding-sphere radius, from which the fly speed and the
-    /// zoom clamps are derived. Zero restores the fixed fallbacks.
-    void setSceneScale(float radius);
+    /// The scene's size for the zoom clamps: @p contentRadius is what is looked
+    /// at (the bounds without a ground plane or backdrop that dwarfs it), which
+    /// sets the nearest approach; @p extentRadius is everything, which sets the
+    /// farthest. Zero restores the fixed fallbacks. The fly speed follows the
+    /// orbit distance instead (cameraBaseSpeed).
+    void setSceneScale(float contentRadius, float extentRadius);
 
     /// Perspective or orthographic ray generation. Kept so it survives a
     /// context rebuild, like every other setter here.
@@ -614,7 +617,8 @@ private:
     /// no scene, so this is also what keeps it running for WASDQE.
     [[nodiscard]] bool isCameraMoving() const;
 
-    // Navigation limits, derived from m_sceneRadius (see setSceneScale).
+    // Navigation limits, derived from the radii setSceneScale gave and the
+    // orbit distance.
     [[nodiscard]] float minOrbitDistance() const;
     [[nodiscard]] float maxOrbitDistance() const;
     [[nodiscard]] float cameraBaseSpeed() const;
@@ -758,7 +762,8 @@ private:
     // Orbit camera state
     float m_orbitDistance = 5.0f;
     /// Bounding-sphere radius of the open scene, 0 when unknown.
-    float m_sceneRadius = 0.0f;
+    float m_contentRadius = 0.0f;
+    float m_extentRadius = 0.0f;
     bool m_orthographic = false;
     float m_orthoHeight = 2.0f;
     float m_orbitYaw = 0.0f;    // Horizontal angle

@@ -1210,25 +1210,34 @@ void ViewportRenderer::setCameraProjection(bool orthographic, float orthoHeight)
     emit m_window->cameraChanged();
 }
 
-void ViewportRenderer::setSceneScale(float radius) {
-    // One number from the scene's bounding sphere drives every navigation
-    // constant. Guarded because an empty or degenerate scene has no radius,
-    // and the old fixed values are a reasonable stand-in for "unknown".
-    m_sceneRadius = (radius > 1e-4f && std::isfinite(radius)) ? radius : 0.0f;
+void ViewportRenderer::setSceneScale(float contentRadius, float extentRadius) {
+    // Guarded because an empty or degenerate scene has no radius, and the old
+    // fixed values are a reasonable stand-in for "unknown".
+    const auto sane = [](float r) { return (r > 1e-4f && std::isfinite(r)) ? r : 0.0f; };
+    m_contentRadius = sane(contentRadius);
+    m_extentRadius = std::max(sane(extentRadius), m_contentRadius);
 }
 
 float ViewportRenderer::minOrbitDistance() const {
-    return (m_sceneRadius > 0.0f) ? m_sceneRadius * 0.01f : 0.1f;
+    // From what is looked at, not from the terrain run out to the horizon
+    // around it: a 4 km ground plane put the nearest a farmhouse could be
+    // approached at 28 m. The zoom is multiplicative, so this only has to keep
+    // the distance off zero.
+    return (m_contentRadius > 0.0f) ? m_contentRadius * 1e-3f : 0.01f;
 }
 
 float ViewportRenderer::maxOrbitDistance() const {
-    return (m_sceneRadius > 0.0f) ? m_sceneRadius * 100.0f : 1000.0f;
+    // From everything, so the whole backdrop can still be pulled back to.
+    return (m_extentRadius > 0.0f) ? m_extentRadius * 100.0f : 1000.0f;
 }
 
 float ViewportRenderer::cameraBaseSpeed() const {
-    // Cross the scene in roughly two seconds at walking pace, which reads the
-    // same whether the scene is a coin or a carrier.
-    return (m_sceneRadius > 0.0f) ? m_sceneRadius : 5.0f;
+    // Half the distance to the pivot per second. Flying moves the pivot with
+    // the camera, so the distance -- and the speed -- hold while a key is down,
+    // and the wheel is the speed control: zoom in to creep along a wall, out to
+    // cross a valley. It used to be the scene's bounding radius per second,
+    // which a horizon-sized ground plane made 5.6 km/s around a car.
+    return 0.5f * std::max(m_orbitDistance, minOrbitDistance());
 }
 
 void ViewportRenderer::frameBounds(const glm::vec3& min, const glm::vec3& max) {
@@ -1659,6 +1668,7 @@ void ViewportRenderer::updateCameraMovement(
     bool forward, bool backward, bool left, bool right,
     bool up, bool down, bool fast)
 {
+    const bool wasMoving = isCameraMoving();
     m_moveForward = forward;
     m_moveBackward = backward;
     m_moveLeft = left;
@@ -1670,6 +1680,9 @@ void ViewportRenderer::updateCameraMovement(
     // A key going down has to restart the loop: with no scene the frame
     // callback now idles, and these flags are only read from inside it.
     if (!m_paused && isCameraMoving()) {
+        // From standing, the time since the last frame is how long the loop
+        // sat idle at its target -- seconds -- not how long the key was held.
+        if (!wasMoving) m_lastFrameTime = std::chrono::high_resolution_clock::now();
         m_window->requestUpdate();
     }
 }
@@ -1749,9 +1762,14 @@ void ViewportRenderer::panCamera(float deltaX, float deltaY) {
 }
 
 void ViewportRenderer::zoomCamera(float delta) {
-    const float zoomSpeed = 0.5f;
-
-    m_orbitDistance *= (1.0f - delta * zoomSpeed * 0.1f);
+    // 5% of the distance per notch, compounded rather than subtracted: the old
+    // 1 - 0.05 delta went to zero and below at 20 notches in one event, which
+    // an accelerated wheel or a trackpad flick delivers, and the distance
+    // collapsed onto the near clamp. One event is held to three notches.
+    constexpr float kPerNotch = 0.95f;
+    constexpr float kMaxNotchesPerEvent = 3.0f;
+    delta = glm::clamp(delta, -kMaxNotchesPerEvent, kMaxNotchesPerEvent);
+    m_orbitDistance *= std::pow(kPerNotch, delta);
     // Derived from the scene rather than the hardcoded 0.1 to 1000 that used
     // to be here: assets/models holds both an avocado a few centimetres
     // across and an aircraft carrier, and one pair of constants cannot serve
@@ -1797,7 +1815,12 @@ void ViewportRenderer::updateCamera(float deltaTime) {
     if (m_moveDown)     movement -= m_cameraUp;
 
     if (glm::length(movement) > 0.0f) {
-        movement = glm::normalize(movement) * speed * deltaTime;
+        // A slow frame -- a heavy path-traced scene, a pipeline build --
+        // would otherwise move the camera as far as the frame took long: one
+        // step lands where the eye cannot follow. Capped, a slow frame moves
+        // the camera less far rather than further.
+        constexpr float kMaxStepSeconds = 0.05f;
+        movement = glm::normalize(movement) * speed * std::min(deltaTime, kMaxStepSeconds);
         m_cameraPosition += movement;
         m_cameraTarget += movement;
 

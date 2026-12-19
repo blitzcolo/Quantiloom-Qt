@@ -104,9 +104,12 @@
 #include "SkyNames.hpp"
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <algorithm>
 #include <cmath>
 #include <functional>
+#include <numeric>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -4913,15 +4916,19 @@ void MainWindow::onFrameSelected() {
     showStatusMessage(tr("Framed %n object(s)", "", m_selectionManager->selectedNodes().size()));
 }
 
-bool MainWindow::computeSceneBounds(glm::vec3& outMin, glm::vec3& outMax) const {
+bool MainWindow::computeSceneBounds(glm::vec3& outMin, glm::vec3& outMax,
+                                    bool contentOnly) const {
     const quantiloom::Scene* scene = m_viewport->getScene();
     if (!scene) {
         return false;
     }
 
-    outMin = glm::vec3(std::numeric_limits<float>::max());
-    outMax = glm::vec3(std::numeric_limits<float>::lowest());
-    bool any = false;
+    struct NodeBox {
+        glm::vec3 min;
+        glm::vec3 max;
+        float radius;
+    };
+    std::vector<NodeBox> boxes;
 
     // Tombstoned nodes are excluded: a deleted object should not keep the
     // camera pulled back to include where it used to be.
@@ -4936,19 +4943,55 @@ bool MainWindow::computeSceneBounds(glm::vec3& outMin, glm::vec3& outMax) const 
             {meshMin.x, meshMax.y, meshMin.z}, {meshMax.x, meshMax.y, meshMin.z},
             {meshMin.x, meshMin.y, meshMax.z}, {meshMax.x, meshMin.y, meshMax.z},
             {meshMin.x, meshMax.y, meshMax.z}, {meshMax.x, meshMax.y, meshMax.z}};
+        NodeBox box{glm::vec3(std::numeric_limits<float>::max()),
+                    glm::vec3(std::numeric_limits<float>::lowest()), 0.0f};
         for (const auto& corner : corners) {
             const glm::vec3 world(node.transform * glm::vec4(corner, 1.0f));
-            outMin = glm::min(outMin, world);
-            outMax = glm::max(outMax, world);
+            box.min = glm::min(box.min, world);
+            box.max = glm::max(box.max, world);
         }
-        any = true;
+        box.radius = glm::length(box.max - box.min) * 0.5f;
+        boxes.push_back(box);
     }
-    return any;
+    if (boxes.empty()) {
+        return false;
+    }
+
+    // The content leaves out a backdrop: the few largest nodes when they are
+    // an order of magnitude larger than everything else. The natural scenes
+    // run their ground and water out to the horizon -- 8 km squares around a
+    // car, a 4 km terrain around a 12 m farmhouse -- and framed with them the
+    // subject is a speck. The cut is the first step down by more than kGap
+    // among the largest few, so a scene of comparable objects keeps them all.
+    std::vector<std::size_t> order(boxes.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::sort(order.begin(), order.end(),
+              [&](std::size_t a, std::size_t b) { return boxes[a].radius > boxes[b].radius; });
+    std::size_t firstKept = 0;
+    if (contentOnly) {
+        constexpr float kGap = 8.0f;
+        constexpr std::size_t kMaxBackdrop = 16;
+        const std::size_t scan = std::min(kMaxBackdrop, order.size() - 1);
+        for (std::size_t i = 0; i < scan; ++i) {
+            if (boxes[order[i]].radius > kGap * boxes[order[i + 1]].radius) {
+                firstKept = i + 1;
+                break;
+            }
+        }
+    }
+
+    outMin = glm::vec3(std::numeric_limits<float>::max());
+    outMax = glm::vec3(std::numeric_limits<float>::lowest());
+    for (std::size_t i = firstKept; i < order.size(); ++i) {
+        outMin = glm::min(outMin, boxes[order[i]].min);
+        outMax = glm::max(outMax, boxes[order[i]].max);
+    }
+    return true;
 }
 
 void MainWindow::onFrameAll() {
     glm::vec3 min, max;
-    if (!computeSceneBounds(min, max)) {
+    if (!computeSceneBounds(min, max, /*contentOnly=*/true)) {
         return;
     }
     m_viewport->frameBounds(min, max);
@@ -4956,13 +4999,15 @@ void MainWindow::onFrameAll() {
 }
 
 void MainWindow::updateSceneScale() {
-    // Navigation constants follow the scene: fly speed, and the near and far
-    // ends of the zoom. Pushed on load and after topology edits, since both
-    // can change the extent by orders of magnitude.
+    // The zoom's near end follows what is looked at and its far end the whole
+    // scene. Pushed on load and after topology edits, since both can change
+    // the extent by orders of magnitude.
     glm::vec3 min, max;
-    const float radius = computeSceneBounds(min, max)
+    const float contentRadius = computeSceneBounds(min, max, /*contentOnly=*/true)
         ? glm::length(max - min) * 0.5f : 0.0f;
-    m_viewport->setSceneScale(radius);
+    const float extentRadius = computeSceneBounds(min, max)
+        ? glm::length(max - min) * 0.5f : 0.0f;
+    m_viewport->setSceneScale(contentRadius, extentRadius);
 }
 
 void MainWindow::onResetLayout() {
