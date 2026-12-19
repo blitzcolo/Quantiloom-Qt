@@ -1,0 +1,84 @@
+# ============================================================================
+# Quantiloom - Realistic scene d: Gobi outpost (戈壁哨所)
+# ============================================================================
+# A walled observation post on a gravel plain: two rendered-block huts, a
+# 14 m lattice watch tower with a cabin, a water tank on its stand, a PV
+# array, a genset, an antenna mast and a satellite dish -- under a scanned
+# rock ridge, with a dry wash across the plain and mountains on the horizon.
+# Summer, a little after noon: the harsh, high sun a hot desert is.
+#
+# Geometry: assets/models/realistic/desert_outpost/build.py (Blender 5.x):
+#   desert_outpost.gltf          terrain (1 m out to 160 m, 20 m to 3 km) with
+#                                gravel, sand, cracked wash mud and the track as
+#                                contour-split materials; the outpost, modelled
+#   desert_outpost_scatter.gltf  the ridge (cliff and boulder scans), 12 000
+#                                stones, boulders and dry scrub (Poly Haven,
+#                                CC0, the Namaqualand set), as [[models]]
+# 1 unit = 1 m, glTF Y up; the compound is at the origin, its gate facing +z.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 5
+output = "real_desert_outpost.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+
+[scene]
+gltf = "../models/realistic/desert_outpost/desert_outpost.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 315.0
+
+[[models]]
+file = "../models/realistic/desert_outpost/desert_outpost_scatter.gltf"
+name = "scatter"
+
+# Wear and clutter: sand drifted against the walls and barriers, tyre tracks
+# through the gate, sandbag positions, crates under a tarp, jerrycans, a
+# generator, gas bottles, wheel rims (desert_outpost/build.py, stage
+# "dressing"). Drop this entry for a clean compound.
+[[models]]
+file = "../models/realistic/desert_outpost/desert_outpost_dressing.gltf"
+name = "dressing"
+
+[camera]
+# On a low rise by the track, 38 m south-west of the gate, 5 m up -- high
+# enough to see over the compound wall.
+position = [-9.0, 5.0, 38.0]
+look_at = [4.0, 4.5, 0.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 50.0
+
+[lighting]
+# ~54 deg up, from the south-south-east.
+sun_direction = [0.30, 0.81, 0.50]
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = "auto"
+albedo = 0.25
+
+[atmosphere]
+enabled = true
+preset = "turbulent_clear"      # hot clear desert air
+vis_km = 30.0
+rh = 0.12
+t_ground_K = 318.15
+
+# ----------------------------------------------------------------------------
+# Daytime: the lamps and the lit windows are off
+# (real_desert_outpost_night.toml).
+# ----------------------------------------------------------------------------
+[material_overrides."Outpost_Lamp_Lens"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."Window_Interior_Light"]
+emissive = [0.0, 0.0, 0.0]

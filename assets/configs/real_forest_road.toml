@@ -1,0 +1,93 @@
+# ============================================================================
+# Quantiloom - Realistic scene a: forest-edge country road (林缘乡村公路)
+# ============================================================================
+# A two-lane rural road winding through a pine/fir forest, mid-morning.
+#
+# Geometry: assets/models/realistic/forest_road/build.py (Blender 5.x) builds
+# forest_road.gltf -- terrain with a real ditch and verge, asphalt and gravel
+# ribbons with paint, scanned trees, rocks and ground cover (Poly Haven, CC0),
+# and modelled roadside hardware. The car is a separate [[models]] entry.
+# 1 unit = 1 m, glTF Y up. The road's centre line, in these coordinates, is
+#     x,  y = 2.2 sin(x/80 + 0.6),  z = -28 sin(x/48).
+#
+# Lighting: the NN atmosphere only (sky table + beam through the networks'
+# air); the virtual ground answers whatever lies past the modelled 320 m tile.
+# Materials carry photo textures only -- no spectral bindings yet -- so the
+# visible modes up-sample their RGB; that is the preview, not a measurement.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 7
+output = "real_forest_road.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+
+[scene]
+gltf = "../models/realistic/forest_road/forest_road.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"            # the scanned foliage tints its needles per vertex
+default_temperature_k = 290.0
+
+# The scanned vegetation rides on the backdrop at the identity: it is a file
+# of its own so that an edit to the road does not re-export 15 000 plants.
+[[models]]
+file = "../models/realistic/forest_road/forest_road_veg.gltf"
+name = "veg"
+
+# Wear: asphalt repairs, crack sealant, skid marks, oil drips, worn paint,
+# needle litter at the edges, fallen branches and a little rubbish
+# (forest_road/build.py, stage "dressing"). Drop this entry for a clean road.
+[[models]]
+file = "../models/realistic/forest_road/forest_road_dressing.gltf"
+name = "dressing"
+
+# Xiaomi SU7, re-exported at its real size (5.0 m) with its origin under the
+# wheels and +X forward (assets/models/realistic/_lib/su7). Right-hand lane,
+# 22 m ahead of the camera, heading into the bend.
+[[models]]
+file = "../models/realistic/_lib/su7/su7.gltf"
+name = "car"
+translation = [42.63, 1.94, -19.81]
+rotation_euler_degrees = [0.0, 20.5, 0.0]
+
+[camera]
+# Driver's-eye height on the right-hand lane, looking along the road.
+position = [20.85, 2.86, -9.74]
+look_at = [70.0, 3.2, -27.8]
+up = [0.0, 1.0, 0.0]
+fov_y = 42.0
+
+[lighting]
+sun_direction = [0.45, 0.57, 0.55]
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = "auto"
+albedo = 0.12                   # a forest canopy seen from far off is dark
+
+[atmosphere]
+enabled = true
+preset = "clear"
+t_ground_K = 290.15
+
+# ----------------------------------------------------------------------------
+# Daytime: every lamp in the scene is off. real_forest_road_night.toml is the
+# same scene with the sun below the horizon and the lamps on, with measured
+# spectra.
+# ----------------------------------------------------------------------------
+[material_overrides."Lamp_LED_Panel"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."Car_frontlight"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."Car_backlight"]
+emissive = [0.0, 0.0, 0.0]

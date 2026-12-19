@@ -1,0 +1,466 @@
+# ============================================================================
+# Quantiloom - Realistic scene e: farmhouse at a field's edge (田边农舍)
+# ============================================================================
+# A two-storey brick farmhouse with a grey clay-tile roof and a working
+# chimney, its walled yard with a lean-to shed and a firewood stack, a
+# ploughed field with young crop rows behind a split-rail fence, round straw
+# bales, broadleaf trees and a meadow. Late afternoon in autumn.
+#
+# Geometry: assets/models/realistic/farmhouse/build.py (Blender 5.x):
+#   farmhouse.gltf         terrain (meadow, furrowed field, packed-earth yard,
+#                          dirt lane as contour-split materials), the house
+#                          (real window and door openings, rooms behind the
+#                          glass), yard wall, shed, firewood, bales, fence
+#   farmhouse_plants.gltf  trees, shrubs, meadow grass, garden furniture
+#                          (Poly Haven, CC0), as [[models]]
+#   chimney_smoke.vdb      the chimney's smoke plume as an OpenVDB grid of
+#                          soot mass concentration (g/m^3), in this scene's
+#                          frame, as the [[volumes]] entry at the end; its
+#                          optics are computed there (Mie) rather than read
+#                          from chimney_smoke.json.
+# 1 unit = 1 m, glTF Y up; the house is at the origin, its front facing +z.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 17
+output = "real_farmhouse_spectral.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+# Every surface below is bound to a 300 nm - 14 um spectrum of the realscenes
+# library (scripts/real-spectra; per-segment provenance in
+# assets/spectral/real_scenes/provenance.json). The library reconstructs the
+# band named here: set band to match mode (VIS, NIR, SWIR, MWIR, LWIR).
+band = "VIS"
+basis_file = "../../../Quantiloom-dev/assets/spectral/quantiloom_basis_v3_realscenes.qlbin"
+materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_realscenes.json"
+
+[scene]
+gltf = "../models/realistic/farmhouse/farmhouse.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 285.0
+
+[[models]]
+file = "../models/realistic/farmhouse/farmhouse_plants.gltf"
+name = "plants"
+
+# Wear and clutter: boots, pots, crates, a chopping block, sacks, a ladder,
+# weeds at the wall feet, replaced roof tiles, puddles and tyre ruts
+# (farmhouse/build.py, stage "dressing"). Drop this entry for a clean set.
+[[models]]
+file = "../models/realistic/farmhouse/farmhouse_dressing.gltf"
+name = "dressing"
+
+[camera]
+# On the lane, 34 m out, a little above eye height: the lane leads to the
+# yard gate, the house behind its wall, the field and shed to the left.
+position = [6.0, 2.2, 34.0]
+look_at = [-10.0, 3.5, 0.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 50.0
+
+[lighting]
+# Late afternoon, ~27 deg up, from the south-west: the front lit, long
+# shadows across the yard.
+sun_direction = [-0.55, 0.45, 0.60]
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = "auto"
+albedo = 0.15
+
+[atmosphere]
+enabled = true
+preset = "clear"
+rh = 0.6
+t_ground_K = 285.15
+
+[refractive_index]
+# NSG Opti-White low-iron float glass (VIS/NIR).
+Window_Glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+
+# ----------------------------------------------------------------------------
+# Daytime: the rooms and the porch lamp are dark (real_farmhouse_night.toml).
+# ----------------------------------------------------------------------------
+Curtain_Rail_Brass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/Au/nk/Babar.yml"
+Puddle_Water = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+[material_overrides."Room_Interior"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."Porch_Lamp_Bulb"]
+emissive = [0.0, 0.0, 0.0]
+
+# ----------------------------------------------------------------------------
+# The chimney's smoke: a wood stove's, organic aerosol with a little black
+# carbon. Optics by Mie from OPAC 4.0's refractive indices (Hess et al. 1998),
+# lognormal sizes, the mixture fitted to 550 nm wood-smoke observations
+# (Reid et al. 2005, ACP 5:827: mass extinction ~4 m^2/g, single-scattering
+# albedo ~0.85): it comes out at 4.02 m^2/g, 0.854 and g 0.602 there, and
+# redder than grey in the visible, absorbing in the infrared. At the air's
+# temperature, 285 K.
+# ----------------------------------------------------------------------------
+[[volumes]]
+name = "chimney_smoke"
+kind = "aerosol"
+file = "../models/realistic/farmhouse/chimney_smoke.vdb"
+grid = "smoke_mass"
+
+[[volumes.components]]
+refractive_index = "assets/aerosol/opac/waso.yml"   # water-soluble organics
+mass_fraction = 0.935
+median_radius_um = 0.0882
+geometric_sigma = 1.55
+density_g_cm3 = 1.8
+
+[[volumes.components]]
+refractive_index = "assets/aerosol/opac/soot.yml"   # black carbon
+mass_fraction = 0.065
+median_radius_um = 0.0118
+geometric_sigma = 2.0
+density_g_cm3 = 1.0
+
+# ============================================================================
+# Measured / composite spectra (scripts/real-spectra/mapping.py)
+# ============================================================================
+
+[[materials]]
+name = "Step_Concrete"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey ~ tint of Step_Concrete"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Fascia_Board_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint slate grey on metal"
+# paint_grey_dark (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "House_Brick_Red"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Brick red weathered ~ tint of House_Brick_Red"
+# brick_red (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "Curtain_Cotton"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Cotton fabric"
+# cotton (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Curtain_Floral_Sage"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Nylon green", "QLR Cotton fabric"]
+# nylon_green (M 48% / P 0% / S 52%) + cotton (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Curtain_Damask_Burgundy"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Nylon red", "QLR Cotton fabric"]
+# nylon_red (M 48% / P 0% / S 52%) + cotton (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Window_Frame_uPVC_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR PVC white"
+# pvc_white (M 48% / P 27% / S 26%)
+
+[[materials]]
+name = "Gutter_PVC_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR PVC grey"
+# pvc_grey (M 74% / P 0% / S 26%)
+
+[[materials]]
+name = "Fence_Timber_Weathered"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Wood weathered grey"
+# wood_weathered (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Firewood_Bark"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark red oak"
+# bark_oak (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "Firewood_End_Grain"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "Front_Door_Timber"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "House_Plinth_Plaster"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Cement render weathered ochre-grey ~ tint of House_Plinth_Plaster"
+# render_cement (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Porch_Lamp_Bulb"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Plate window glass"
+# plate_glass (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Roof_Clay_Tiles_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Roof tile slate grey ~ tint of Roof_Clay_Tiles_Grey"
+# roof_tile_grey (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Shed_Roof_Corrugated"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Shed_Wall_Planks"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Wood weathered grey ~ tint of Shed_Wall_Planks"
+# wood_weathered (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Straw_Bale"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Grass dry straw"
+# grass_dry (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Meadow_Grass"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Grass green rye ~ tint of Meadow_Grass", "QLR Grass dry straw"]
+# grass_green (M 100% / P 0% / S 0%) + grass_dry (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Field_Furrows_Seedlings"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown silt loam"
+# silt_loam (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Yard_Packed_Earth"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown silt loam ~ tint of Yard_Packed_Earth"
+# silt_loam (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Lane_Dirt_Gravel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam ~ tint of Lane_Dirt_Gravel"
+# soil_gravelly (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Window_Glass"
+# Its n,k (Optiwhite, Treharne) stops at 1.5 um; past it the infrared bands
+# read these scalars. 0.865 is JHU 0796 plate glass's measured 8-14 um
+# emissivity, opaque: right for LWIR and MWIR past ~4.5 um, too opaque for
+# SWIR, where a pane really transmits ~0.8 (no per-band scalar exists).
+ir_emissivity = 0.865
+ir_transmittance = 0.0
+
+[[materials]]
+name = "Room_Interior"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Cement render weathered ochre-grey"
+# render_cement (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "painted_wooden_bench"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint red oxide", "QLR Wood weathered grey"]
+# paint_red_oxide (M 0% / P 99% / S 1%) + wood_weathered (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "dandelion_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Leaf valley oak green", "QLR Flower yellow petals"]
+# leaf_broadleaf (M 99% / P 0% / S 1%) + flower_yellow (M 47% / P 51% / S 2%)
+
+[[materials]]
+name = "grass_medium_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Grass green rye"
+# grass_green (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "shrub_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Leaf valley oak green", "QLR Leaf litter"]
+# leaf_broadleaf (M 99% / P 0% / S 1%) + leaf_litter (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "outdoor_table_chair_set_01_chair"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Pine wood fresh", "QLR Galvanized Al-Zn coated steel"]
+# pine_wood (M 93% / P 7% / S 0%) + galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "outdoor_table_chair_set_01_table"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Pine wood fresh", "QLR Galvanized Al-Zn coated steel"]
+# pine_wood (M 93% / P 7% / S 0%) + galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "tree_small_02_branches"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark red oak"
+# bark_oak (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "tree_small_02_leaves"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Leaf valley oak green"
+# leaf_broadleaf (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "tree_small_02_trunk"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark red oak"
+# bark_oak (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "compost_bags.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "garden_hose_wall_mounted_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon green"
+# nylon_green (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "hatchet.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Galvanized Al-Zn coated steel", "QLR Pine wood fresh"]
+# galvanized (M 48% / P 0% / S 52%) + pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "metal_trash_can.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "nettle_plant.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Leaf valley oak green"
+# leaf_broadleaf (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "old_tyre.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "planter_pot_clay.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Terra cotta fired clay"
+# terracotta (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "plastic_crate_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon red"
+# nylon_red (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Roof_Clay_Tiles_Replaced"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Roof tile slate grey"
+# roof_tile_grey (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "rubber_boots_dirty.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Rubber black", "QLR Soil brown silt loam"]
+# rubber_black (M 100% / P 0% / S 0%) + silt_loam (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "rusted_spade_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Rusted steel", "QLR Pine wood fresh"]
+# rust (M 48% / P 51% / S 1%) + pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "rusted_wheel_rim_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+# rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Rut_Mud"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown silt loam"
+# silt_loam (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "tree_stump_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Bark red oak", "QLR Pine wood fresh"]
+# bark_oak (M 99% / P 0% / S 1%) + pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "watering_can_metal_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "weed_plant_02.002"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Leaf valley oak green"
+# leaf_broadleaf (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "weed_plant_02.003"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Leaf valley oak green"
+# leaf_broadleaf (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "wicker_basket_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Grass dry straw"
+# grass_dry (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Wood_Chips"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "wooden_bucket_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "wooden_crate_01.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "wooden_ladder.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Wood weathered grey"
+# wood_weathered (M 48% / P 51% / S 1%)

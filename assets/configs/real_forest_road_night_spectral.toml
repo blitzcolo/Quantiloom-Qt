@@ -1,0 +1,581 @@
+# ============================================================================
+# Quantiloom - Realistic scene a: forest-edge country road (林缘乡村公路)
+# ============================================================================
+# NIGHT variant of real_forest_road.toml: same geometry and camera, the sun
+# below the horizon, LED street lights and the car's lamps on.
+#
+# Geometry: assets/models/realistic/forest_road/build.py (Blender 5.x) builds
+# forest_road.gltf -- terrain with a real ditch and verge, asphalt and gravel
+# ribbons with paint, scanned trees, rocks and ground cover (Poly Haven, CC0),
+# and modelled roadside hardware. The car is a separate [[models]] entry.
+# 1 unit = 1 m, glTF Y up. The road's centre line, in these coordinates, is
+#     x,  y = 2.2 sin(x/80 + 0.6),  z = -28 sin(x/48).
+#
+# Lighting: the NN atmosphere only (sky table + beam through the networks'
+# air); the virtual ground answers whatever lies past the modelled 320 m tile.
+# Materials carry photo textures only -- no spectral bindings yet -- so the
+# visible modes up-sample their RGB; that is the preview, not a measurement.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 7
+output = "real_forest_road_night_spectral.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+# Every surface below is bound to a 300 nm - 14 um spectrum of the realscenes
+# library (scripts/real-spectra; per-segment provenance in
+# assets/spectral/real_scenes/provenance.json). The library reconstructs the
+# band named here: set band to match mode (VIS, NIR, SWIR, MWIR, LWIR).
+band = "VIS"
+basis_file = "../../../Quantiloom-dev/assets/spectral/quantiloom_basis_v3_realscenes.qlbin"
+materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_realscenes.json"
+
+[scene]
+gltf = "../models/realistic/forest_road/forest_road.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"            # the scanned foliage tints its needles per vertex
+default_temperature_k = 290.0
+
+# The scanned vegetation rides on the backdrop at the identity: it is a file
+# of its own so that an edit to the road does not re-export 15 000 plants.
+[[models]]
+file = "../models/realistic/forest_road/forest_road_veg.gltf"
+name = "veg"
+
+# Wear: asphalt repairs, crack sealant, skid marks, oil drips, worn paint,
+# needle litter at the edges, fallen branches and a little rubbish
+# (forest_road/build.py, stage "dressing"). Drop this entry for a clean road.
+[[models]]
+file = "../models/realistic/forest_road/forest_road_dressing.gltf"
+name = "dressing"
+
+# Xiaomi SU7, re-exported at its real size (5.0 m) with its origin under the
+# wheels and +X forward (assets/models/realistic/_lib/su7). Right-hand lane,
+# 22 m ahead of the camera, heading into the bend.
+[[models]]
+file = "../models/realistic/_lib/su7/su7.gltf"
+name = "car"
+translation = [42.63, 1.94, -19.81]
+rotation_euler_degrees = [0.0, 20.5, 0.0]
+
+[camera]
+# Driver's-eye height on the right-hand lane, looking along the road.
+position = [20.85, 2.86, -9.74]
+look_at = [70.0, 3.2, -27.8]
+up = [0.0, 1.0, 0.0]
+fov_y = 42.0
+
+[lighting]
+sun_direction = [0.45, -0.31, 0.55]   # 18 deg below the horizon
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = "auto"
+albedo = 0.12                   # a forest canopy seen from far off is dark
+
+[atmosphere]
+enabled = true
+preset = "clear"
+t_ground_K = 290.15
+
+# ----------------------------------------------------------------------------
+# Night: the sun is 18 deg below the horizon (astronomical night), so the NN
+# atmosphere's sky table is dark and the scene is lit by what it carries.
+#
+# Street lights: CIE LED-B3 (phosphor-converted blue LED, 4103 K; CIE 015:2018
+# table 12.1, CC BY-SA 4.0, common/spectra/CIE_illum_LEDs_1nm.csv column 4),
+# levelled to the luminance of a ~12 000 lm luminaire spread over its
+# 0.52 x 0.22 m panel: L_v = 12000 / (pi * 0.114) ~ 3.3e4 cd/m2, and the
+# rendered linear-sRGB Y is L_v / 683 / 106.857 nm ~ 0.46.
+# Headlamps: CIE LED-B5 (6597 K, column 6), lens luminance ~2e5 cd/m2 (Y 2.7).
+# Tail lamps: no measured curve is bound -- their red is an RGB emissive,
+# which the visible modes expand through the sigmoid fit; a red LED is a
+# narrow line near 625 nm, so treat that colour as a preview.
+# ----------------------------------------------------------------------------
+[material_overrides."Lamp_LED_Panel"]
+ir_temperature_k = 325.0   # lamp on: LED street lantern on: housing ~50 C
+emissive = [0.46, 0.46, 0.46]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 4
+emissive_scale = "match_luminance"
+
+[material_overrides."Car_frontlight"]
+ir_temperature_k = 320.0   # lamp on: LED headlamps on: lens ~45 C
+emissive = [2.7, 2.7, 2.7]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 6
+emissive_scale = "match_luminance"
+
+[material_overrides."Car_backlight"]
+ir_temperature_k = 305.0   # lamp on: tail lights on
+emissive = [0.35, 0.0, 0.0]
+
+[refractive_index]
+Car_window = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+
+# ============================================================================
+# Measured / composite spectra (scripts/real-spectra/mapping.py)
+# ============================================================================
+
+[[materials]]
+name = "Delineator_Band_Black"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Retroreflector_Amber"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint orange"
+# paint_orange (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Delineator_PVC_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR PVC white"
+# pvc_white (M 48% / P 27% / S 26%)
+
+[[materials]]
+name = "Galvanized_Steel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel ~ tint of Galvanized_Steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "KmPost_Face"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint white fresh TiO2 alkyd", "QLR Paint signal red"]
+# paint_white_fresh (M 0% / P 99% / S 1%) + paint_red (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Pole_Concrete"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Lamp_Housing_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint light grey on aluminium"
+# paint_grey_light (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Lamp_LED_Panel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Conductor_Aluminium"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Aluminium weathered"
+# aluminium_weathered (M 93% / P 0% / S 7%)
+
+[[materials]]
+name = "Road_Paint_Yellow"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint safety yellow"
+# paint_yellow (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Road_Paint_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Insulator_Porcelain"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Terra cotta fired clay"
+# terracotta (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "Road_Asphalt"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Asphalt road ~ tint of Road_Asphalt"
+# asphalt (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "Road_Shoulder_Gravel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Sign_Face_Speed40"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint white fresh TiO2 alkyd", "QLR Paint signal red", "QLR Paint black gloss alkyd"]
+# paint_white_fresh (M 0% / P 99% / S 1%) + paint_red (M 0% / P 99% / S 1%) + paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Sign_Back_Aluminium"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Aluminium weathered"
+# aluminium_weathered (M 93% / P 0% / S 7%)
+
+[[materials]]
+name = "Sign_Face_Warning"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint safety yellow", "QLR Paint black gloss alkyd", "QLR Paint light grey on aluminium"]
+# paint_yellow (M 0% / P 99% / S 1%) + paint_black (M 97% / P 0% / S 3%) + paint_grey_light (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Verge_Grass"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Grass green rye"
+# grass_green (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Forest_Floor_Needles"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Needle litter dry pine"
+# needle_litter (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "Ditch_Mud"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown silt loam"
+# silt_loam (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "dead_tree_trunk"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "dry_branches_medium_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Dead branches"
+# branch_dead (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_roots_a"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_roots_b"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "tree_stump_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Bark ponderosa pine", "QLR Pine wood fresh"]
+# bark_pine (M 99% / P 0% / S 1%) + pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "tree_stump_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Bark ponderosa pine", "QLR Pine wood fresh"]
+# bark_pine (M 99% / P 0% / S 1%) + pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "fern_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Leaf valley oak green"
+# leaf_broadleaf (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "grass_medium_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Grass green rye"
+# grass_green (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "rock_moss_set_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Granite", "QLR Lichen moss on bark"]
+# granite (M 98% / P 0% / S 2%) + lichen (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "rock_moss_set_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Granite", "QLR Lichen moss on bark"]
+# granite (M 98% / P 0% / S 2%) + lichen (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_sapling_branches"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark white fir"
+# bark_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_sapling_twigs"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Needles white fir green"
+# needles_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_sapling_small_bark"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_sapling_small_twig"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Needles ponderosa pine green"
+# needles_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "shrub_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Leaf valley oak green", "QLR Leaf litter"]
+# leaf_broadleaf (M 99% / P 0% / S 1%) + leaf_litter (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_tree_01_bark"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark white fir"
+# bark_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_tree_01_trunk_a"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark white fir"
+# bark_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_tree_01_twig"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Needles white fir green"
+# needles_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_tree_01_dead_branches"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Dead branches"
+# branch_dead (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_tree_01_trunk_b"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark white fir"
+# bark_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "fir_tree_01_trunk_c"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark white fir"
+# bark_fir (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_tree_01_bark"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_tree_01_trunk_a"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_tree_01_twig"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Needles ponderosa pine green"
+# needles_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_tree_01_dead_branches"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Dead branches"
+# branch_dead (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_tree_01_trunk_b"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "pine_tree_01_trunk_c"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "Road_Asphalt_Patch"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Asphalt road"
+# asphalt (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "bark_debris_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bark ponderosa pine"
+# bark_pine (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "can_rusted"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+# rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Crack_Sealant_Bitumen"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Decal_Needle_Litter"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Needle litter dry pine"
+# needle_litter (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "Decal_Oil_Band"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Decal_Oil_Stain"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Decal_Paint_Wear"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Asphalt road"
+# asphalt (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "plastic_bottle_gallon"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Decal_Skid_Rubber"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "trashbag"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR LDPE black"
+# ldpe_black (M 46% / P 0% / S 54%)
+
+[[materials]]
+name = "interior1.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR ABS black"
+# abs_black (M 47% / P 0% / S 53%)
+
+[[materials]]
+name = "interior2.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR ABS black"
+# abs_black (M 47% / P 0% / S 53%)
+
+[[materials]]
+name = "M_BODY_inside.004"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Car_body"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "M_BODY_black.004"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "M_IRON.004"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Chromium plated"
+# chrome (M 0% / P 0% / S 100%)
+
+[[materials]]
+name = "interior3.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR ABS black"
+# abs_black (M 47% / P 0% / S 53%)
+
+[[materials]]
+name = "Car_window"
+# Its n,k (Optiwhite, Treharne) stops at 1.5 um; past it the infrared bands
+# read these scalars. 0.865 is JHU 0796 plate glass's measured 8-14 um
+# emissivity, opaque: right for LWIR and MWIR past ~4.5 um, too opaque for
+# SWIR, where a pane really transmits ~0.8 (no per-band scalar exists).
+ir_emissivity = 0.865
+ir_transmittance = 0.0
+
+[[materials]]
+name = "interior4.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR ABS black"
+# abs_black (M 47% / P 0% / S 53%)
+
+[[materials]]
+name = "M_ChePai.004"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Aluminium weathered"
+# aluminium_weathered (M 93% / P 0% / S 7%)
+
+[[materials]]
+name = "M_LOGO.004"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Chromium plated"
+# chrome (M 0% / P 0% / S 100%)
+
+[[materials]]
+name = "Car_backlight"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon red"
+# nylon_red (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Car_lightglass"
+# Clear polycarbonate lens, no measured spectrum on disk: SYNTHESIZED scalars.
+# PC is opaque past ~5 um with a hemispherical 8-14 um emissivity ~0.90
+# (FLIR/Optris material tables); its visible look stays the glTF's.
+ir_emissivity = 0.90
+ir_transmittance = 0.0
+
+[[materials]]
+name = "Car_frontlight"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Car_radar"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "pasted__M_BODY_inside.001"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "M_Wheel_ALL.002"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Aluminium weathered", "QLR Rubber black"]
+# aluminium_weathered (M 93% / P 0% / S 7%) + rubber_black (M 100% / P 0% / S 0%)

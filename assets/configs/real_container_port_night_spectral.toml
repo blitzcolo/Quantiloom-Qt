@@ -1,0 +1,526 @@
+# ============================================================================
+# Quantiloom - Realistic scene c: container terminal quay (工业堆场 / 码头) -- NIGHT
+# ============================================================================
+# A concrete apron on a quay wall: a ship-to-shore gantry crane on its rails,
+# a block of ~500 containers stacked up to four high, high-mast lighting, and
+# the clutter of a working yard (jersey barriers, drums, tyres, fencing).
+# Late afternoon, the sun low in the west.
+#
+# Geometry: assets/models/realistic/container_port/build.py (Blender 5.x):
+#   container_port.gltf        apron, quay wall + fenders + bollards, crane
+#                              rails, harbour water, containers, the STS crane,
+#                              light masts -- all modelled
+#   container_port_props.gltf  scanned props (Poly Haven, CC0), as [[models]]
+# Containers are ISO 668 sizes (20', 40', 40' HC) with real trapezoidal
+# corrugation; their paint is one grey photo (Poly Haven container_side, hue
+# removed) multiplied by a livery colour, door markings in the ISO 6346 layout
+# with fictitious owner codes (QL?U).
+# 1 unit = 1 m, glTF Y up; the quay edge runs along x at z = 0, the harbour
+# lies towards +z, and the apron is at y = 3.0.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 23
+output = "real_container_port_night_spectral.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+# Every surface below is bound to a 300 nm - 14 um spectrum of the realscenes
+# library (scripts/real-spectra; per-segment provenance in
+# assets/spectral/real_scenes/provenance.json). The library reconstructs the
+# band named here: set band to match mode (VIS, NIR, SWIR, MWIR, LWIR).
+band = "VIS"
+basis_file = "../../../Quantiloom-dev/assets/spectral/quantiloom_basis_v3_realscenes.qlbin"
+materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_realscenes.json"
+
+[scene]
+gltf = "../models/realistic/container_port/container_port.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 295.0
+
+[[models]]
+file = "../models/realistic/container_port/container_port_props.gltf"
+name = "props"
+
+# Wear and clutter: straddle-carrier tyre arcs, relaid concrete bays, puddles
+# at the quay edge, rust round the bollards, cones, IBC tanks, pallets,
+# dunnage, lashing gear, gas bottles, hydrants (container_port/build.py,
+# stage "dressing"). Drop this entry for a clean apron.
+[[models]]
+file = "../models/realistic/container_port/container_port_dressing.gltf"
+name = "dressing"
+
+[camera]
+# From a light-mast platform 30 m up at the back of the yard, looking over
+# the container block and the crane to the harbour and the sea horizon.
+# Eye level on the quayside lane, looking along the quay, is
+#     camera.position=[-75.0,4.7,-14.0] camera.look_at=[10.0,14.0,-40.0]
+position = [60.0, 30.0, -150.0]
+look_at = [-10.0, 3.0, 40.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 50.0
+
+[lighting]
+# Late afternoon, ~25 deg up, from the west-south-west.
+sun_direction = [-0.60, -0.31, 0.55]   # 18 deg below the horizon
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = 3.0                    # beyond the modelled apron: more of it, flat
+albedo = 0.18
+
+[atmosphere]
+enabled = true
+preset = "clear"
+rh = 0.7
+t_ground_K = 295.15
+
+[refractive_index]
+HarbourWater = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+HarbourWater_Far = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+# ----------------------------------------------------------------------------
+# Night: sun 18 deg below the horizon, the high-mast floodlights on.
+# CIE LED-B4 (5109 K, phosphor-converted; CIE 015:2018 table 12.1, CC BY-SA
+# 4.0, common/spectra/CIE_illum_LEDs_1nm.csv column 5), each head a ~60 000 lm
+# floodlight with a 0.6 x 0.45 m lens: L_v ~ 6e4 / (pi * 0.27) ~ 7.1e4 cd/m2,
+# rendered Y ~ 0.97.
+# ----------------------------------------------------------------------------
+Crane_Cab_Glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+Puddle_Water = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+[material_overrides."Floodlight_LED"]
+ir_temperature_k = 333.0   # lamp on: high-mast LED floodlight on: heat sink ~60 C
+emissive = [0.97, 0.97, 0.97]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 5
+emissive_scale = "match_luminance"
+
+# ============================================================================
+# Measured / composite spectra (scripts/real-spectra/mapping.py)
+# ============================================================================
+
+[[materials]]
+name = "Apron_Joint_Sealant"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Apron_Lane_Concrete"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Apron_Concrete"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Apron_Oil_Stain_0"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Apron_Oil_Stain_1"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Apron_Oil_Stain_2"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Apron_Oil_Stain_3"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Bitumen tar"
+# bitumen (M 97% / P 3% / S 0%)
+
+[[materials]]
+name = "Bollard_Iron_Painted"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Container_Paint_blue"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint cobalt blue ~ tint of Container_Paint_blue"
+# paint_blue (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Container_Fittings_Steel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Container_Door_Marking_blue"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Container_Paint_green"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint dark green on metal ~ tint of Container_Paint_green"
+# paint_green_dark (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Container_Door_Marking_green"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Container_Paint_grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint light grey on aluminium ~ tint of Container_Paint_grey"
+# paint_grey_light (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Container_Door_Marking_grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Container_Paint_orange"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint orange ~ tint of Container_Paint_orange"
+# paint_orange (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Container_Door_Marking_orange"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Container_Paint_red"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint red oxide ~ tint of Container_Paint_red"
+# paint_red_oxide (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Container_Door_Marking_red"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Container_Paint_white"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric ~ tint of Container_Paint_white"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Container_Door_Marking_white"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Crane_Paint_Blue"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint cobalt blue"
+# paint_blue (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Crane_Paint_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Crane_Machinery_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint slate grey on metal"
+# paint_grey_dark (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Crane_Cab_Glass"
+# Its n,k (Optiwhite, Treharne) stops at 1.5 um; past it the infrared bands
+# read these scalars. 0.865 is JHU 0796 plate glass's measured 8-14 um
+# emissivity, opaque: right for LWIR and MWIR past ~4.5 um, too opaque for
+# SWIR, where a pane really transmits ~0.8 (no per-band scalar exists).
+ir_emissivity = 0.865
+ir_transmittance = 0.0
+
+[[materials]]
+name = "Crane_Handrail_Yellow"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint safety yellow"
+# paint_yellow (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Crane_Rail_Steel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+# rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Crane_Paint_Red"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint signal red"
+# paint_red (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Crane_Walkway_Grating"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Fender_Rubber"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Harbour_Bed_Silt"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown silt loam"
+# silt_loam (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Apron_Paint_Yellow"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint safety yellow"
+# paint_yellow (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Apron_Paint_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Mast_Galvanized_Steel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Floodlight_LED"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Floodlight_Housing"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint slate grey on metal"
+# paint_grey_dark (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Quay_Wall_Concrete"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey ~ tint of Quay_Wall_Concrete"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Quay_Edge_Paint_YellowBlack"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint safety yellow", "QLR Paint black gloss alkyd"]
+# paint_yellow (M 0% / P 99% / S 1%) + paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Ship_Superstructure_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Ship_Bridge_Windows"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Plate window glass"
+# plate_glass (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Ship_Hull_Paint_Navy"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint cobalt blue"
+# paint_blue (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Ship_Funnel_Black"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Ship_Deck_Green"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint dark green on metal"
+# paint_green_dark (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Ship_Antifouling_Red"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint red oxide"
+# paint_red_oxide (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "concrete_road_barrier"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "concrete_road_barrier_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Barrel_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+# paint_blue (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "barrel_03"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+# paint_blue (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Barrel_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "modular_chainlink_fence_wire"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "modular_chainlink_fence_posts"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "old_tyre"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "utility_box_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint dark green on metal", "QLR Rusted steel"]
+# paint_green_dark (M 74% / P 24% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Apron_Concrete_Relaid"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Cone_PVC_Orange"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint orange"
+# paint_orange (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Cone_Reflective_Collar"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Cone_Base_Black"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Pallet_Timber"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "fire_hydrant"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "fire_hydrant_aged"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "hand_truck"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rubber black", "QLR Galvanized Al-Zn coated steel"]
+# paint_red (M 0% / P 99% / S 1%) + rubber_black (M 100% / P 0% / S 0%) + galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "industrial_pastic_container"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Polyolefin woven blue"
+# tarp_blue (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Lashing_Steel_Galv"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "plastic_crate_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon red"
+# nylon_red (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "power_box_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint light grey on aluminium"
+# paint_grey_light (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "propane_tank"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Decal_Rust_Bleed"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+# rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Twistlock_Bin_Yellow"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint safety yellow"
+# paint_yellow (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Decal_Tyre_Arc"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)

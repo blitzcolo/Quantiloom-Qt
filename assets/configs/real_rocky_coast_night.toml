@@ -1,0 +1,104 @@
+# ============================================================================
+# Quantiloom - Realistic scene b: rocky coast (礁石海岸) -- NIGHT
+# ============================================================================
+# A sandy cove between two scanned rock platforms, closed off by scanned
+# cliffs, with a timber jetty running 55 m out over the water and a small
+# fibreglass skiff moored at its end. Mid-afternoon, the sun over the
+# open sea.
+#
+# Geometry: assets/models/realistic/rocky_coast/build.py (Blender 5.x):
+#   rocky_coast.gltf        terrain (dry/wet sand, seabed, clifftop), the sea
+#                           (wave mesh + flat far sea to 25 km), surf foam,
+#                           jetty, skiff, harbour light
+#   rocky_coast_rocks.gltf  scanned cliffs, platforms, boulders, driftwood and
+#                           clifftop scrub (Poly Haven, CC0), as [[models]]
+# 1 unit = 1 m, glTF Y up, mean sea level y = 0, open sea towards +z.
+#
+# Sea: transmission + IOR + KHR_materials_volume absorption written into the
+# glTF (coastal water: about pure water's 0.34/m in the red, CDOM in the blue),
+# and liquid water's measured n,k bound below (Hale & Querry 1973), which is
+# what decides the Fresnel term in every band.
+# Lighting: the NN atmosphere only. The virtual ground stays off: the far sea
+# mesh reaches 25 km, beyond the 6 km horizon of an eye 3 m above the water.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 11
+output = "real_rocky_coast_night.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+
+[scene]
+gltf = "../models/realistic/rocky_coast/rocky_coast.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 291.0
+
+[[models]]
+file = "../models/realistic/rocky_coast/rocky_coast_rocks.gltf"
+name = "rocks"
+
+# Wear and clutter: a wrack line of dried weed at high water, fish crates,
+# ropes and a net on the jetty, a lifebuoy, a mooring buoy, rust round the
+# bollards, and what the sea leaves on the beach (rocky_coast/build.py,
+# stage "dressing"). Drop this entry for a clean set.
+[[models]]
+file = "../models/realistic/rocky_coast/rocky_coast_dressing.gltf"
+name = "dressing"
+
+[camera]
+# From the seaward end of the jetty, looking back across the cove at the
+# cliffs. A second view, from the west end of the beach looking east along
+# the waterline (jetty, skiff and harbour light against open sea), is
+#     camera.position=[-60.0,3.0,-4.0] camera.look_at=[40.0,2.0,10.0]
+position = [24.5, 4.0, 31.0]
+look_at = [-15.0, 5.0, -40.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 50.0
+
+[lighting]
+# Mid-afternoon, ~33 deg up over the open sea: the cliff faces (which look
+# out to sea) are lit, the swell catches it side-on.
+sun_direction = [0.25, -0.31, 0.80]   # 18 deg below the horizon
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = false
+
+[atmosphere]
+enabled = true
+preset = "clear"
+rh = 0.75                       # sea air
+t_ground_K = 291.15
+
+[refractive_index]
+# Liquid water at 25 C, Hale & Querry (1973), tabulated 0.2-200 um.
+SeaWater = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+# ----------------------------------------------------------------------------
+# Night: the sun 18 deg below the horizon; the jetty lamps and the harbour
+# light are on.
+# Jetty lamps: CIE LED-B2 (2998 K, phosphor-converted; CIE 015:2018 table 12.1,
+# CC BY-SA 4.0, common/spectra/CIE_illum_LEDs_1nm.csv column 3), a ~1500 lm
+# lantern on a 0.12 m x 0.30 m opal globe (~0.23 m2 of surface):
+# L_v ~ 1500 / (pi * 0.23) ~ 2.1e3 cd/m2 -> rendered Y ~ 0.028.
+# Harbour light: green, an IALA starboard-hand mark, a small LED lantern of
+# a few hundred candela (Y ~ 0.03, the same order as the lamps' globes). No
+# measured curve is bound; its colour is an RGB emissive, so read it as a
+# preview.
+# ----------------------------------------------------------------------------
+[material_overrides."Jetty_Lamp_Globe"]
+emissive = [0.028, 0.028, 0.028]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 3
+emissive_scale = "match_luminance"
+
+[material_overrides."Beacon_Lantern_Green"]
+emissive = [0.0, 0.04, 0.01]

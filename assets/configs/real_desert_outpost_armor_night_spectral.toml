@@ -1,0 +1,755 @@
+# ============================================================================
+# Quantiloom - Gobi outpost (戈壁哨所) with armour -- NIGHT: a tank under a camouflage
+# net, a parked helicopter, a vehicle park
+# ============================================================================
+# real_desert_outpost_night_spectral.toml plus stage "armor"
+# (Quantiloom-Qt/assets/models/realistic/desert_outpost/armor.py, Blender 5.x):
+#   * a generic main battle tank 30 m south-east of the gate, bow to the
+#     south-west, its engine running or just shut down, under a leaf-cut
+#     garnished net draped by a cloth simulation (16 x 10.5 m, 33 % open);
+#   * a generic utility helicopter on a cleared landing site 23 m west of the
+#     compound (no pad markings; nothing within 17 m), blades tied down,
+#     intake covers and pitot tags on; a windsock 21 m to its south;
+#   * round the tank: steel and wooden tool boxes, spanners, a sledgehammer,
+#     bars, spare track, a road wheel, a fuel point of full drums standing,
+#     empties lying (one dented), jerrycans, crates, a hand truck; track marks.
+# The scatter is desert_outpost_scatter_armor.gltf: the same instances less the
+# 404 stones, scrub and boulders under those (filter_scatter_armor.py).
+#
+# The experiment: in the visible the net is a sand-coloured mound; in LWIR the
+# hot engine deck, exhaust and running gear show through the net's openings
+# (real holes: alpha MASK, honoured by camera, shadow and emission rays alike)
+# and the net over the deck is itself warm. A plain cloth would not do this --
+# woven polyester or cotton is opaque at 8-14 um (eps ~0.9).
+#
+# TEMPERATURES ARE STATED, NOT SOLVED: each thermal zone is its own material
+# with an ir_temperature_k (night: engine idling for power, helicopter down an hour, ground cooled). Engine deck 338 K, exhaust 375 K,
+# running gear 309 K, hull 302 K, net 287 K / 312 K over the deck,
+# ground 290 K.
+#
+# For LWIR/MWIR set mode and band, and give the two LED lamps
+# emissive_scale = "absolute" (match_luminance is refused outside the
+# visible; their curves end at 780 nm, so they then emit nothing there):
+#   material_overrides."Outpost_Lamp_Lens".emissive_scale="absolute"
+#   material_overrides."Window_Interior_Light".emissive_scale="absolute"
+# ============================================================================
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 5
+output = "real_desert_outpost_armor_night_spectral.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+# Every surface below is bound to a 300 nm - 14 um spectrum of the realscenes
+# library (scripts/real-spectra; per-segment provenance in
+# assets/spectral/real_scenes/provenance.json). The library reconstructs the
+# band named here: set band to match mode (VIS, NIR, SWIR, MWIR, LWIR).
+band = "VIS"
+basis_file = "../../../Quantiloom-dev/assets/spectral/quantiloom_basis_v3_realscenes.qlbin"
+materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_realscenes.json"
+
+[scene]
+gltf = "../models/realistic/desert_outpost/desert_outpost.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 290.0   # a summer Gobi night: gravel has given its heat back to the sky
+
+[[models]]
+file = "../models/realistic/desert_outpost/desert_outpost_scatter_armor.gltf"
+name = "scatter"
+
+# Wear and clutter: sand drifted against the walls and barriers, tyre tracks
+# through the gate, sandbag positions, crates under a tarp, jerrycans, a
+# generator, gas bottles, wheel rims (desert_outpost/build.py, stage
+# "dressing"). Drop this entry for a clean compound.
+[[models]]
+file = "../models/realistic/desert_outpost/desert_outpost_dressing.gltf"
+name = "dressing"
+
+# Stage "armor": the tank under its net, the helicopter, the vehicle park.
+[[models]]
+file = "../models/realistic/desert_outpost/desert_outpost_armor.gltf"
+name = "armor"
+
+[camera]
+# On a rise south of the wash, 14 m up (an observer on a hill): the helicopter
+# on the left, the netted tank and its vehicle park on the right, the compound
+# and the ridge behind.
+position = [-10.0, 14.0, 75.0]
+look_at = [-9.0, 0.0, 18.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 42.0
+
+[lighting]
+# ~54 deg up, from the south-south-east.
+sun_direction = [0.30, -0.31, 0.50]   # 18 deg below the horizon
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = "auto"
+albedo = 0.25
+
+[atmosphere]
+enabled = true
+preset = "turbulent_clear"      # hot clear desert air
+vis_km = 30.0
+rh = 0.12
+t_ground_K = 291.15
+
+# ----------------------------------------------------------------------------
+# Night: sun 18 deg below the horizon; the wall lamps, the hut door lamps and
+# the tower floodlight on (CIE LED-B3, 4103 K, common/spectra column 4; a
+# ~3000 lm bulkhead on a 0.3 x 0.3 m face: L_v ~ 1.1e4 cd/m2, Y ~ 0.15), and
+# the huts' windows lit from inside by warm LED (CIE LED-B2, 2998 K, column 3;
+# a lit window seen from outside ~ 30 cd/m2, Y ~ 4e-4).
+# ----------------------------------------------------------------------------
+[material_overrides."Outpost_Lamp_Lens"]
+ir_temperature_k = 328.0   # lamp on: LED bulkhead / floodlight on: housing and lens ~55 C
+emissive = [0.15, 0.15, 0.15]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 4
+emissive_scale = "match_luminance"
+
+[material_overrides."Window_Interior_Light"]
+ir_temperature_k = 300.0   # lamp on: the lit room behind the panes (glass is opaque in LWIR)
+emissive = [0.0004, 0.0004, 0.0004]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 3
+emissive_scale = "match_luminance"
+
+[refractive_index]
+Heli_Canopy_Glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+Window_Glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+portable_generator_glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+
+# ============================================================================
+# Measured / composite spectra (scripts/real-spectra/mapping.py)
+# ============================================================================
+
+[[materials]]
+name = "Outpost_Galvanized_Steel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "concrete_road_barrier"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Wall_Render_Beige"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Cement render weathered ochre-grey ~ tint of Wall_Render_Beige"
+# render_cement (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Barrel_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+# paint_blue (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "barrel_03"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+# paint_blue (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Barrel_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Door_Steel_Green"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint olive green alkyd ~ tint of Door_Steel_Green"
+# paint_olive (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "Genset_Enclosure_Yellow"
+ir_temperature_k = 320.0   # lamp on: the genset running to power the lamps
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint safety yellow"
+# paint_yellow (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Window_Frame_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Outpost_Lamp_Lens"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Hut_Render_Sand"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Cement render weathered ochre-grey ~ tint of Hut_Render_Sand"
+# render_cement (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Hut_Roof_Concrete"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Concrete construction grey"
+# concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Window_Glass"
+ir_temperature_k = 295.0   # night: panes of lit, occupied rooms, a few K over the night air
+# Its n,k (Optiwhite, Treharne) stops at 1.5 um; past it the infrared bands
+# read these scalars. 0.865 is JHU 0796 plate glass's measured 8-14 um
+# emissivity, opaque: right for LWIR and MWIR past ~4.5 um, too opaque for
+# SWIR, where a pane really transmits ~0.8 (no per-band scalar exists).
+ir_emissivity = 0.865
+ir_transmittance = 0.0
+
+[[materials]]
+name = "Window_Interior_Light"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Cement render weathered ochre-grey"
+# render_cement (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "PV_Module_Glass"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Plate window glass"
+# plate_glass (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "PV_Frame_Aluminium"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Aluminium weathered"
+# aluminium_weathered (M 93% / P 0% / S 7%)
+
+[[materials]]
+name = "Dish_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white TiO2 elastomeric"
+# paint_white (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "utility_box_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint dark green on metal", "QLR Rusted steel"]
+# paint_green_dark (M 74% / P 24% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Tower_Steel_Painted"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint olive green alkyd ~ tint of Tower_Steel_Painted"
+# paint_olive (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "Gobi_Gravel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam"
+# soil_gravelly (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Gobi_Sand"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Sand light yellowish loamy"
+# sand_light (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Wash_Cracked_Mud"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Clay light yellowish brown"
+# clay_light (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Track_Compacted"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam"
+# soil_gravelly (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Roof_Corrugated_Steel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+# galvanized (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Interior_Dark"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "old_tyre"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+# rubber_black (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Water_Tank_Plastic_Blue"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Polyolefin woven blue"
+# tarp_blue (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "boulder_03"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "boulder_04"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "namaqualand_boulder_06"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "namaqualand_boulder_05"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "boulder_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "drone_rock_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "dry_branches_medium_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Dead branches"
+# branch_dead (M 99% / P 0% / S 1%)
+
+[[materials]]
+name = "Desert_Scrub_Foliage"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Grass dry straw"
+# grass_dry (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "namaqualand_stones_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "namaqualand_rocks_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Granite"
+# granite (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "ammo_box"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint olive green alkyd"
+# paint_olive (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "can_rusted"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+# rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "metal_jerrycan"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "metal_jerrycan_green"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint olive green alkyd"
+# paint_olive (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "military_crate_m_01"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Pine wood fresh", "QLR Paint olive green alkyd"]
+# pine_wood (M 93% / P 7% / S 0%) + paint_olive (M 93% / P 7% / S 0%)
+
+[[materials]]
+name = "portable_generator"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint safety yellow", "QLR Paint black gloss alkyd"]
+# paint_yellow (M 0% / P 99% / S 1%) + paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "portable_generator_glass"
+# Its n,k (Optiwhite, Treharne) stops at 1.5 um; past it the infrared bands
+# read these scalars. 0.865 is JHU 0796 plate glass's measured 8-14 um
+# emissivity, opaque: right for LWIR and MWIR past ~4.5 um, too opaque for
+# SWIR, where a pane really transmits ~0.8 (no per-band scalar exists).
+ir_emissivity = 0.865
+ir_transmittance = 0.0
+
+[[materials]]
+name = "rusted_wheel_rim_02"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+# rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Drift_Sand"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Sand light yellowish loamy"
+# sand_light (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "Sandbag_Burlap"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Burlap jute fabric"
+# burlap (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "small_lpg_tank"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+# paint_red (M 0% / P 99% / S 1%) + rust (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Tarp_Canvas_Olive"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon olive drab"
+# nylon_od (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Decal_Tyre_Track"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam"
+# soil_gravelly (M 98% / P 0% / S 2%)
+
+[[materials]]
+name = "wooden_military_crate"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+# pine_wood (M 93% / P 7% / S 0%)
+
+# ============================================================================
+# Stage "armor" (BINDINGS: see the comment on each entry; temperatures stated)
+# ============================================================================
+
+[[materials]]
+name = "Tank_Paint"
+# desert-tan topcoat: the library has no tan paint, so a measured white alkyd tinted by COLOR_0 in the visible (the tint is how a tan is made: TiO2 base + iron-oxide yellow); its infrared is the paint's own (eps 8-14 um ~0.9)
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+ir_temperature_k = 302.0
+
+[[materials]]
+name = "Tank_Engine_Deck"
+# same paint, sooted; its own material so it can be hot
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+ir_temperature_k = 338.0
+
+[[materials]]
+name = "Tank_Running_Gear"
+# road wheels and idlers, same paint, dustier
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+ir_temperature_k = 309.0
+
+[[materials]]
+name = "Tank_Exhaust"
+# heat-oxidised exhaust grilles
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Inconel oxidized"
+ir_temperature_k = 375.0
+
+[[materials]]
+name = "Tank_Track"
+# track shoes, spare links, tow cable
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+ir_temperature_k = 305.0
+
+[[materials]]
+name = "Tank_Wheel_Rubber"
+# road-wheel tyres
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+ir_temperature_k = 311.0
+
+[[materials]]
+name = "CamoNet_Garnish"
+# leaf-cut garnish on a cord net: hessian and cotton, as old garnish is; the texture is unmixed onto the two measured fabrics leaf by leaf, its alpha (MASK) cuts the 33 % open area
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Burlap jute fabric", "QLR Cotton fabric"]
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "CamoNet_Garnish_Warm"
+# the same net over the engine deck and the exhaust
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Burlap jute fabric", "QLR Cotton fabric"]
+ir_temperature_k = 312.0
+
+[[materials]]
+name = "Heli_Paint"
+# khaki/brown disruptive scheme as COLOR_0 over a measured white alkyd (see Tank_Paint)
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Heli_Rotor_Blade"
+# main and tail rotor blades
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint slate grey on metal"
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "Heli_Blade_Tip"
+# blade tip markings
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint safety yellow"
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "Heli_Exhaust"
+# turboshaft exhaust ducts
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Inconel oxidized"
+ir_temperature_k = 300.0
+
+[[materials]]
+name = "Heli_Skid"
+# skids, pitots, antenna
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint slate grey on metal"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Heli_Tag_Red"
+# intake covers and REMOVE BEFORE FLIGHT streamers
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon red"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Heli_Strap"
+# blade tie-down strap
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon olive drab"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Heli_Canopy_Glass"
+# n,k below (Optiwhite); past 1.5 um the scalars, as for Window_Glass
+ir_emissivity = 0.865
+ir_transmittance = 0.0
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "Heli_Grille"
+# intake grilles and cowling louvres
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+ir_temperature_k = 292.0
+
+[[materials]]
+name = "Heli_Interior"
+# cockpit and cabin interior seen through the glazing
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+ir_temperature_k = 290.0
+
+[[materials]]
+name = "Heli_Light_Lens"
+# beacon, position and landing light lenses (off)
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Decal_Downwash_Scour"
+# rotor wash: fine sand blown off a ring 2-6 m out, baring the darker crust and pebbles beneath
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil very dark greyish brown silty loam"
+
+[[materials]]
+name = "Decal_Downwash_Sand"
+# rotor wash: that sand laid down in radial streaks 7-11 m out
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Sand light yellowish loamy"
+
+[[materials]]
+name = "Decal_Skid_Marks"
+# skid imprints, two landings
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam"
+
+[[materials]]
+name = "Crate_Wood_Weathered"
+# sun-greyed plank crates and tool chest
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Wood weathered grey"
+ir_temperature_k = 289.0
+
+[[materials]]
+name = "Tool_Handle_Wood"
+# hammer handle
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+ir_temperature_k = 289.0
+
+[[materials]]
+name = "Tool_Steel_Rusty"
+# black-finished tools gone to rust
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint black gloss alkyd", "QLR Rusted steel"]
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Tool_Chrome_Worn"
+# spanners
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Chromium plated"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Toolbox_Steel_Red"
+# steel tool box
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Toolbox_Steel_Olive"
+# steel tool boxes
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint olive green alkyd", "QLR Rusted steel"]
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Barrel_01_full"
+# as Barrel_01; full of fuel
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+ir_temperature_k = 298.0
+
+[[materials]]
+name = "Barrel_01_empty"
+# as Barrel_01; empty
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "Barrel_02_full"
+# as Barrel_02; full
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+ir_temperature_k = 298.0
+
+[[materials]]
+name = "Barrel_02_empty"
+# as Barrel_02; empty (one dented)
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "barrel_03_full"
+# as barrel_03; full
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+ir_temperature_k = 298.0
+
+[[materials]]
+name = "barrel_03_empty"
+# as barrel_03; empty
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint cobalt blue", "QLR Rusted steel"]
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "hand_truck"
+# hand truck
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint signal red", "QLR Rusted steel"]
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "hatchet"
+# hatchet
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Pine wood fresh", "QLR Rusted steel"]
+ir_temperature_k = 289.0
+
+[[materials]]
+name = "rusted_spade_01"
+# spade
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Rusted steel", "QLR Wood weathered grey"]
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "wooden_crate_02"
+# crate
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Pine wood fresh"
+ir_temperature_k = 289.0
+
+[[materials]]
+name = "Decal_Tank_Track"
+# track marks: churned gravelly soil
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam"
+
+[[materials]]
+name = "Spare_Track_Steel"
+# spare track shoes on the ground (not run: ambient)
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rusted steel"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Spare_Wheel_Rubber"
+# spare road wheel tyre
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Rubber black"
+ir_temperature_k = 287.0
+
+[[materials]]
+name = "Spare_Wheel_Hub"
+# spare road wheel, tan paint
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd"
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Windsock_Fabric"
+# red/white windsock
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Nylon red", "QLR Cotton fabric"]
+ir_temperature_k = 288.0
+
+[[materials]]
+name = "Windsock_Pole"
+# windsock mast and guys
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Galvanized Al-Zn coated steel"
+ir_temperature_k = 287.0

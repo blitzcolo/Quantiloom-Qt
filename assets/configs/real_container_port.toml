@@ -1,0 +1,87 @@
+# ============================================================================
+# Quantiloom - Realistic scene c: container terminal quay (工业堆场 / 码头)
+# ============================================================================
+# A concrete apron on a quay wall: a ship-to-shore gantry crane on its rails,
+# a block of ~500 containers stacked up to four high, high-mast lighting, and
+# the clutter of a working yard (jersey barriers, drums, tyres, fencing).
+# Late afternoon, the sun low in the west.
+#
+# Geometry: assets/models/realistic/container_port/build.py (Blender 5.x):
+#   container_port.gltf        apron, quay wall + fenders + bollards, crane
+#                              rails, harbour water, containers, the STS crane,
+#                              light masts -- all modelled
+#   container_port_props.gltf  scanned props (Poly Haven, CC0), as [[models]]
+# Containers are ISO 668 sizes (20', 40', 40' HC) with real trapezoidal
+# corrugation; their paint is one grey photo (Poly Haven container_side, hue
+# removed) multiplied by a livery colour, door markings in the ISO 6346 layout
+# with fictitious owner codes (QL?U).
+# 1 unit = 1 m, glTF Y up; the quay edge runs along x at z = 0, the harbour
+# lies towards +z, and the apron is at y = 3.0.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 23
+output = "real_container_port.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+
+[scene]
+gltf = "../models/realistic/container_port/container_port.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 295.0
+
+[[models]]
+file = "../models/realistic/container_port/container_port_props.gltf"
+name = "props"
+
+# Wear and clutter: straddle-carrier tyre arcs, relaid concrete bays, puddles
+# at the quay edge, rust round the bollards, cones, IBC tanks, pallets,
+# dunnage, lashing gear, gas bottles, hydrants (container_port/build.py,
+# stage "dressing"). Drop this entry for a clean apron.
+[[models]]
+file = "../models/realistic/container_port/container_port_dressing.gltf"
+name = "dressing"
+
+[camera]
+# From a light-mast platform 30 m up at the back of the yard, looking over
+# the container block and the crane to the harbour and the sea horizon.
+# Eye level on the quayside lane, looking along the quay, is
+#     camera.position=[-75.0,4.7,-14.0] camera.look_at=[10.0,14.0,-40.0]
+position = [60.0, 30.0, -150.0]
+look_at = [-10.0, 3.0, 40.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 50.0
+
+[lighting]
+# Late afternoon, ~25 deg up, from the west-south-west.
+sun_direction = [-0.60, 0.42, 0.55]
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = 3.0                    # beyond the modelled apron: more of it, flat
+albedo = 0.18
+
+[atmosphere]
+enabled = true
+preset = "clear"
+rh = 0.7
+t_ground_K = 295.15
+
+[refractive_index]
+HarbourWater = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+HarbourWater_Far = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+# ----------------------------------------------------------------------------
+# Daytime: the floodlights are off (real_container_port_night.toml).
+# ----------------------------------------------------------------------------
+[material_overrides."Floodlight_LED"]
+emissive = [0.0, 0.0, 0.0]

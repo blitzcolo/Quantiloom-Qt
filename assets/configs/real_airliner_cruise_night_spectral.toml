@@ -1,0 +1,226 @@
+# ============================================================================
+# Quantiloom - Realistic scene f: airliner at cruise (万米高空飞机) -- NIGHT
+# ============================================================================
+# A generic twin-engine narrow-body (37.6 m, 35.8 m span) at FL350, 10 668 m,
+# seen from a chase position above and behind its port wing, over the open
+# sea 10.7 km below, the sun high behind the camera.
+#
+# Geometry: assets/models/realistic/airliner_cruise/build.py (Blender 5.x)
+# lofts it from sections -- super-elliptic fuselage with the nose and the
+# up-swept tail cone, cambered NACA 4-digit wings (25 deg sweep, taper, 5 deg
+# dihedral, washout) with blended tip devices, swept tailplanes, high-bypass
+# nacelles with fan, spinner, core cowl and plug, pylons, flap-track fairings,
+# navigation lights. The livery (tools/gen_livery.py) is fictitious.
+#
+# Below it, cloud_deck.vdb beside the glTF holds a broken stratocumulus layer
+# (1.15-2.0 km, 40 x 40 km centred 14 km ahead, 20 m voxels) as liquid water content and droplet
+# effective radius, rendered as the [[volumes]] entry at the end.
+#
+# The sea (open_ocean.gltf) is flat at y = 0: from cruise the waves are far
+# below a pixel, and their slope statistics are the GGX roughness instead
+# (Cox & Munk 1954, 7 m/s wind: mss 0.039 -> perceptual roughness 0.44), which
+# is what sets the width of the glint; liquid water's n,k is bound below.
+# 1 unit = 1 m, glTF Y up, sea level at y = 0.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 35
+output = "real_airliner_cruise_night_spectral.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+# Every surface below is bound to a 300 nm - 14 um spectrum of the realscenes
+# library (scripts/real-spectra; per-segment provenance in
+# assets/spectral/real_scenes/provenance.json). The library reconstructs the
+# band named here: set band to match mode (VIS, NIR, SWIR, MWIR, LWIR).
+band = "VIS"
+basis_file = "../../../Quantiloom-dev/assets/spectral/quantiloom_basis_v3_realscenes.qlbin"
+materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_realscenes.json"
+
+[scene]
+gltf = "../models/realistic/airliner_cruise/airliner_cruise.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"            # in-service grime, belly and APU soot (build.py stage "wear")
+default_temperature_k = 225.0     # ISA at 10.7 km: 218.8 K; the skin runs warmer with ram rise
+
+[[models]]
+file = "../models/realistic/airliner_cruise/open_ocean.gltf"
+name = "ocean"
+
+[camera]
+# Chase position 42 m behind, 30 m off the port side, 34 m above, looking
+# down 40 deg: the aircraft against the cloud deck 8.5 km below, which a
+# level view cannot see. The deck runs past every corner of this frame
+# (it is 40 km across). (A view into the sun's glint,
+# sun_direction = [0.79, 0.50, 0.355], shows how much of the signal from
+# 10 km is path radiance looking towards the sun.)
+position = [-42.0, 10700.0, -30.0]
+look_at = [8.0, 10650.0, 4.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 38.0
+
+[lighting]
+# ~45 deg up, behind the camera and to port: the aircraft lit, the sea dark.
+sun_direction = [-0.50, -0.31, -0.50]   # 18 deg below the horizon
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = false                 # the sea mesh is flat to 2000 km: from 10.7 km only the
+                                # last 0.3 deg under the horizon line is past its edge
+
+[atmosphere]
+enabled = true
+preset = "clear"
+t_ground_K = 288.15
+
+[refractive_index]
+OpenOcean = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+# ----------------------------------------------------------------------------
+# Night: sun 18 deg below the horizon; navigation lights on (ICAO Annex 8:
+# red port, green starboard, white tail, red anti-collision beacons). Their
+# spectra are not bound -- aviation LEDs are narrow-band and no measured
+# curve ships here -- so their colours are RGB emissives: a preview. Levels
+# are set by INTENSITY, because the emitter here is the 7 cm sphere and not
+# the real 2-3 cm lens: ICAO Annex 8 / CS-25.1391 ask 40 cd forward of the
+# red and green lights and 20 cd of the white tail light, so on the sphere's
+# 0.0154 m2 of projected area L = 40 / 0.0154 = 2.6e3 cd/m2, rendered
+# Y = L / 683 / 106.857 = 0.036 (0.018 for the white). The red anti-collision
+# beacons share the red material.
+# ----------------------------------------------------------------------------
+Leading_Edge_Bare_Aluminium = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/Al/nk/Rakic.yml"
+Nacelle_Lip_Aluminium = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/Al/nk/Rakic.yml"
+
+[material_overrides."NavLight_Red"]
+ir_temperature_k = 240.0   # lamp on: LED nav / anti-collision light on, a few W into a ram-cooled lens at a 225 K skin
+emissive = [0.16, 0.004, 0.002]
+
+[material_overrides."NavLight_Green"]
+ir_temperature_k = 240.0   # lamp on: LED nav light on
+emissive = [0.003, 0.045, 0.014]
+
+[material_overrides."NavLight_White"]
+ir_temperature_k = 240.0   # lamp on: LED tail light on
+emissive = [0.018, 0.018, 0.018]
+
+# Logo lights: tailplane floods on the fin, a housed lens of 5.7 cm radius
+# (0.0102 m2) aimed up and in: L ~ 8.8e4 cd/m2 gives ~900 cd on the axis,
+# 25-40 lx on the fin from 4-6 m -- a lit sign at night, not daylight.
+# Y ~ 1.2; warm white LED, CIE LED-B2.
+[material_overrides."Logo_Light"]
+ir_temperature_k = 255.0   # lamp on: logo floods on, housings in the fin
+emissive = [1.2, 1.2, 1.2]
+emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
+emissive_curve_column = 3
+emissive_scale = "match_luminance"
+
+# ----------------------------------------------------------------------------
+# The cloud deck: water droplets, their optics by Mie from liquid water's n,k
+# (Hale & Querry 1973) over each voxel's effective radius, the phase function
+# Jendersie & d'Eon's HG + Draine fit. Its temperature falls from the sea's
+# 288 K at 6.5 K/km, ~277 K in the layer.
+# ----------------------------------------------------------------------------
+[[volumes]]
+name = "cloud_deck"
+kind = "cloud"
+file = "../models/realistic/airliner_cruise/cloud_deck.vdb"
+
+# ============================================================================
+# Measured / composite spectra (scripts/real-spectra/mapping.py)
+# ============================================================================
+
+[[materials]]
+name = "NavLight_Red"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon red"
+# nylon_red (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Exhaust_Nozzle_Inconel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Inconel oxidized"
+# inconel_oxidized (M 0% / P 0% / S 100%)
+
+[[materials]]
+name = "Fan_Blades_Titanium"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Titanium bare"
+# titanium (M 0% / P 0% / S 100%)
+
+[[materials]]
+name = "Airframe_Paint_Blue"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint cobalt blue"
+# paint_blue (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Wing_Paint_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint light grey on aluminium ~ tint of Wing_Paint_Grey"
+# paint_grey_light (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Fuselage_Paint_Livery"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_refs = ["QLR Paint white fresh TiO2 alkyd ~ tint of Fuselage_Paint_Livery", "QLR Paint cobalt blue", "QLR Paint light grey on aluminium"]
+# paint_white_fresh (M 0% / P 99% / S 1%) + paint_blue (M 0% / P 99% / S 1%) + paint_grey_light (M 48% / P 51% / S 1%)
+
+[[materials]]
+name = "Cockpit_Glass"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Plate window glass"
+# plate_glass (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Logo_Light"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Airframe_Dark_Grey"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint slate grey on metal"
+# paint_grey_dark (M 74% / P 24% / S 1%)
+
+[[materials]]
+name = "Nacelle_Paint_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd ~ tint of Nacelle_Paint_White"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "NavLight_Green"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Nylon green"
+# nylon_green (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "NavLight_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR HDPE white opaque"
+# hdpe_white (M 48% / P 0% / S 52%)
+
+[[materials]]
+name = "Airframe_Paint_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd ~ tint of Airframe_Paint_White"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Spinner_Black"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint black gloss alkyd"
+# paint_black (M 97% / P 0% / S 3%)
+
+[[materials]]
+name = "Ocean_Deep_Bed"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown silt loam"
+# silt_loam (M 98% / P 0% / S 2%)

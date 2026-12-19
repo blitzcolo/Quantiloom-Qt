@@ -1,0 +1,119 @@
+# ============================================================================
+# Quantiloom - Realistic scene e: farmhouse at a field's edge (田边农舍)
+# ============================================================================
+# A two-storey brick farmhouse with a grey clay-tile roof and a working
+# chimney, its walled yard with a lean-to shed and a firewood stack, a
+# ploughed field with young crop rows behind a split-rail fence, round straw
+# bales, broadleaf trees and a meadow. Late afternoon in autumn.
+#
+# Geometry: assets/models/realistic/farmhouse/build.py (Blender 5.x):
+#   farmhouse.gltf         terrain (meadow, furrowed field, packed-earth yard,
+#                          dirt lane as contour-split materials), the house
+#                          (real window and door openings, rooms behind the
+#                          glass), yard wall, shed, firewood, bales, fence
+#   farmhouse_plants.gltf  trees, shrubs, meadow grass, garden furniture
+#                          (Poly Haven, CC0), as [[models]]
+#   chimney_smoke.vdb      the chimney's smoke plume as an OpenVDB grid of
+#                          soot mass concentration (g/m^3), in this scene's
+#                          frame, as the [[volumes]] entry at the end; its
+#                          optics are computed there (Mie) rather than read
+#                          from chimney_smoke.json.
+# 1 unit = 1 m, glTF Y up; the house is at the origin, its front facing +z.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 17
+output = "real_farmhouse.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+
+[scene]
+gltf = "../models/realistic/farmhouse/farmhouse.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"
+default_temperature_k = 285.0
+
+[[models]]
+file = "../models/realistic/farmhouse/farmhouse_plants.gltf"
+name = "plants"
+
+# Wear and clutter: boots, pots, crates, a chopping block, sacks, a ladder,
+# weeds at the wall feet, replaced roof tiles, puddles and tyre ruts
+# (farmhouse/build.py, stage "dressing"). Drop this entry for a clean set.
+[[models]]
+file = "../models/realistic/farmhouse/farmhouse_dressing.gltf"
+name = "dressing"
+
+[camera]
+# On the lane, 34 m out, a little above eye height: the lane leads to the
+# yard gate, the house behind its wall, the field and shed to the left.
+position = [6.0, 2.2, 34.0]
+look_at = [-10.0, 3.5, 0.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 50.0
+
+[lighting]
+# Late afternoon, ~27 deg up, from the south-west: the front lit, long
+# shadows across the yard.
+sun_direction = [-0.55, 0.45, 0.60]
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = true
+height = "auto"
+albedo = 0.15
+
+[atmosphere]
+enabled = true
+preset = "clear"
+rh = 0.6
+t_ground_K = 285.15
+
+[refractive_index]
+# NSG Opti-White low-iron float glass (VIS/NIR).
+Window_Glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"
+
+# ----------------------------------------------------------------------------
+# Daytime: the rooms and the porch lamp are dark (real_farmhouse_night.toml).
+# ----------------------------------------------------------------------------
+[material_overrides."Room_Interior"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."Porch_Lamp_Bulb"]
+emissive = [0.0, 0.0, 0.0]
+
+# ----------------------------------------------------------------------------
+# The chimney's smoke: a wood stove's, organic aerosol with a little black
+# carbon. Optics by Mie from OPAC 4.0's refractive indices (Hess et al. 1998),
+# lognormal sizes, the mixture fitted to 550 nm wood-smoke observations
+# (Reid et al. 2005, ACP 5:827: mass extinction ~4 m^2/g, single-scattering
+# albedo ~0.85): it comes out at 4.02 m^2/g, 0.854 and g 0.602 there, and
+# redder than grey in the visible, absorbing in the infrared. At the air's
+# temperature, 285 K.
+# ----------------------------------------------------------------------------
+[[volumes]]
+name = "chimney_smoke"
+kind = "aerosol"
+file = "../models/realistic/farmhouse/chimney_smoke.vdb"
+grid = "smoke_mass"
+
+[[volumes.components]]
+refractive_index = "assets/aerosol/opac/waso.yml"   # water-soluble organics
+mass_fraction = 0.935
+median_radius_um = 0.0882
+geometric_sigma = 1.55
+density_g_cm3 = 1.8
+
+[[volumes.components]]
+refractive_index = "assets/aerosol/opac/soot.yml"   # black carbon
+mass_fraction = 0.065
+median_radius_um = 0.0118
+geometric_sigma = 2.0
+density_g_cm3 = 1.0

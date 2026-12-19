@@ -1,0 +1,102 @@
+# ============================================================================
+# Quantiloom - Realistic scene f: airliner at cruise (万米高空飞机)
+# ============================================================================
+# A generic twin-engine narrow-body (37.6 m, 35.8 m span) at FL350, 10 668 m,
+# seen from a chase position above and behind its port wing, over the open
+# sea 10.7 km below, the sun high behind the camera.
+#
+# Geometry: assets/models/realistic/airliner_cruise/build.py (Blender 5.x)
+# lofts it from sections -- super-elliptic fuselage with the nose and the
+# up-swept tail cone, cambered NACA 4-digit wings (25 deg sweep, taper, 5 deg
+# dihedral, washout) with blended tip devices, swept tailplanes, high-bypass
+# nacelles with fan, spinner, core cowl and plug, pylons, flap-track fairings,
+# navigation lights. The livery (tools/gen_livery.py) is fictitious.
+#
+# Below it, cloud_deck.vdb beside the glTF holds a broken stratocumulus layer
+# (1.15-2.0 km, 40 x 40 km centred 14 km ahead, 20 m voxels) as liquid water content and droplet
+# effective radius, rendered as the [[volumes]] entry at the end.
+#
+# The sea (open_ocean.gltf) is flat at y = 0: from cruise the waves are far
+# below a pixel, and their slope statistics are the GGX roughness instead
+# (Cox & Munk 1954, 7 m/s wind: mss 0.039 -> perceptual roughness 0.44), which
+# is what sets the width of the glint; liquid water's n,k is bound below.
+# 1 unit = 1 m, glTF Y up, sea level at y = 0.
+# ============================================================================
+
+[renderer]
+resolution = [1600, 900]
+spp = 64
+seed = 35
+output = "real_airliner_cruise.exr"
+environment_map = ""
+environment_map_enabled = false
+
+[spectral]
+mode = "VIS"
+
+[scene]
+gltf = "../models/realistic/airliner_cruise/airliner_cruise.gltf"
+world_units_to_meters = 1.0
+vertex_colors = "on"            # in-service grime, belly and APU soot (build.py stage "wear")
+default_temperature_k = 225.0     # ISA at 10.7 km: 218.8 K; the skin runs warmer with ram rise
+
+[[models]]
+file = "../models/realistic/airliner_cruise/open_ocean.gltf"
+name = "ocean"
+
+[camera]
+# Chase position 42 m behind, 30 m off the port side, 34 m above, looking
+# down 40 deg: the aircraft against the cloud deck 8.5 km below, which a
+# level view cannot see. The deck runs past every corner of this frame
+# (it is 40 km across). (A view into the sun's glint,
+# sun_direction = [0.79, 0.50, 0.355], shows how much of the signal from
+# 10 km is path radiance looking towards the sun.)
+position = [-42.0, 10700.0, -30.0]
+look_at = [8.0, 10650.0, 4.0]
+up = [0.0, 1.0, 0.0]
+fov_y = 38.0
+
+[lighting]
+# ~45 deg up, behind the camera and to port: the aircraft lit, the sea dark.
+sun_direction = [-0.50, 0.71, -0.50]
+solar_lut = "../luts/astmg173.csv"
+solar_lut_columns = [4, 3]
+solar_lut_diffuse_is_global = true
+
+[ground]
+enabled = false                 # the sea mesh is flat to 2000 km: from 10.7 km only the
+                                # last 0.3 deg under the horizon line is past its edge
+
+[atmosphere]
+enabled = true
+preset = "clear"
+t_ground_K = 288.15
+
+[refractive_index]
+OpenOcean = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
+
+# ----------------------------------------------------------------------------
+# Daytime: navigation lights off (real_airliner_cruise_night.toml has them on).
+# ----------------------------------------------------------------------------
+[material_overrides."NavLight_Red"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."NavLight_Green"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."NavLight_White"]
+emissive = [0.0, 0.0, 0.0]
+
+[material_overrides."Logo_Light"]
+emissive = [0.0, 0.0, 0.0]
+
+# ----------------------------------------------------------------------------
+# The cloud deck: water droplets, their optics by Mie from liquid water's n,k
+# (Hale & Querry 1973) over each voxel's effective radius, the phase function
+# Jendersie & d'Eon's HG + Draine fit. Its temperature falls from the sea's
+# 288 K at 6.5 K/km, ~277 K in the layer.
+# ----------------------------------------------------------------------------
+[[volumes]]
+name = "cloud_deck"
+kind = "cloud"
+file = "../models/realistic/airliner_cruise/cloud_deck.vdb"
