@@ -4,6 +4,7 @@
  */
 
 #include "ConfigManager.hpp"
+#include "../PathControlNames.hpp"
 #include "../ui/ModeCatalog.hpp"
 
 #include <QFile>
@@ -225,14 +226,39 @@ void ConfigManager::extractSceneConfig(const quantiloom::Config& config, SceneCo
     out.environmentMapEnabled = config.Get<bool>("renderer.environment_map_enabled", true);
     out.samplingSeed = config.Get<quantiloom::u32>(
         "renderer.seed", quantiloom::constants::DEFAULT_SAMPLING_SEED);
+    // The path controls. radiance_terms is an array of names, a single name or
+    // "all"; unknown names are ignored here, and every bit set is 0, the beauty
+    // frame. The SDK's reading of the file is the authority and MainWindow
+    // reseeds from it, so this is only what a panel shows until then.
+    out.pathControls = {};
+    out.pathControls.maxPathDepth = static_cast<quantiloom::u32>(std::clamp<quantiloom::i32>(
+        config.Get<quantiloom::i32>("renderer.max_path_depth",
+                                    static_cast<quantiloom::i32>(quantiloom::kMaxPathDepthLimit)),
+        0, static_cast<quantiloom::i32>(quantiloom::kMaxPathDepthLimit)));
+    QStringList termNames;
+    for (const std::string& name : config.GetStringArray("renderer.radiance_terms")) {
+        termNames << QString::fromStdString(name);
+    }
+    if (termNames.isEmpty()) {
+        const std::string single = config.GetString("renderer.radiance_terms", "");
+        if (!single.empty()) termNames << QString::fromStdString(single);
+    }
+    out.pathControls.radianceTerms = pathcontrolnames::radianceTermMask(termNames);
+    out.pathControls.skyEstimator = pathcontrolnames::skyEstimatorFromName(
+        QString::fromStdString(config.GetString("renderer.sky_estimator", "residual")));
+    out.pathControls.skyVisibility = config.Get<bool>("renderer.sky_visibility", true);
+    out.pathControls.skyPortals = config.Get<bool>("renderer.sky_portals", false);
+
     // Everything else in [renderer], carried for the writer: the keys above are
-    // written from their fields, enable_shadow_rays from the lighting below, and
-    // debug_mode is session state.
+    // written from their fields, enable_shadow_rays from the lighting below, the
+    // path controls from pathControls, and debug_mode is session state.
     const auto rendererTable = config.GetTable("renderer");
     out.rendererCarried =
         rendererTable ? rendererTable.value().WithoutKeys(
                             {"resolution", "spp", "seed", "output", "environment_map",
-                             "environment_map_enabled", "enable_shadow_rays", "debug_mode"})
+                             "environment_map_enabled", "enable_shadow_rays", "debug_mode",
+                             "max_path_depth", "radiance_terms", "sky_estimator",
+                             "sky_visibility", "sky_portals"})
                       : quantiloom::Config{};
 
     // [spectral]
@@ -476,6 +502,8 @@ void ConfigManager::extractSceneConfig(const quantiloom::Config& config, SceneCo
     out.thermalForcingFile =
         QString::fromStdString(config.GetString("thermal.forcing_file", ""));
     out.thermalSunCorrection = config.Get<bool>("thermal.sun_correction", true);
+    out.thermalSunOcclusion = config.Get<bool>("thermal.sun_occlusion", true);
+    out.thermalSkyOcclusion = config.Get<bool>("thermal.sky_occlusion", true);
     out.thermalDumpElements =
         QString::fromStdString(config.GetString("thermal.dump_elements", ""));
 
@@ -1037,6 +1065,29 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
     // Shadow ray control, written in both states: the reader defaults an absent
     // key to true, so omitting "false" turned shadows back on at the next open.
     out << "enable_shadow_rays = " << (config.lighting.enableShadowRays ? "true" : "false") << "\n";
+    // The path controls, each only when it is not the SDK's default: a document
+    // that never named one does not acquire it, and the beauty frame is what an
+    // absent radiance_terms means.
+    const quantiloom::PathControls pathDefaults;
+    const quantiloom::PathControls& path = config.pathControls;
+    if (path.maxPathDepth != pathDefaults.maxPathDepth) {
+        out << "max_path_depth = " << path.maxPathDepth << "\n";
+    }
+    if (path.radianceTerms != 0) {
+        QStringList termNames = pathcontrolnames::radianceTermNames(path.radianceTerms);
+        for (QString& name : termNames) name = tomlQuoted(name);
+        out << "radiance_terms = [" << termNames.join(QStringLiteral(", ")) << "]\n";
+    }
+    if (path.skyEstimator != pathDefaults.skyEstimator) {
+        out << "sky_estimator = " << tomlQuoted(pathcontrolnames::skyEstimatorName(path.skyEstimator))
+            << "\n";
+    }
+    if (path.skyVisibility != pathDefaults.skyVisibility) {
+        out << "sky_visibility = false\n";
+    }
+    if (path.skyPortals != pathDefaults.skyPortals) {
+        out << "sky_portals = true\n";
+    }
     // The keys Studio has no field for, as the document had them.
     const QString carriedRenderer =
         QString::fromStdString(config.rendererCarried.ToToml()).trimmed();
@@ -1585,6 +1636,13 @@ void ConfigManager::writeConfig(QTextStream& stream, const SceneConfig& config) 
     // about it, and it has none -- nothing here can turn the correction off.
     if (!config.thermalSunCorrection) {
         out << "sun_correction = false\n";
+    }
+    // The two occlusion switches, likewise only when off.
+    if (!config.thermalSunOcclusion) {
+        out << "sun_occlusion = false\n";
+    }
+    if (!config.thermalSkyOcclusion) {
+        out << "sky_occlusion = false\n";
     }
     if (!config.thermalDumpElements.isEmpty()) {
         out << "dump_elements = " << tomlQuoted(config.thermalDumpElements) << "\n";

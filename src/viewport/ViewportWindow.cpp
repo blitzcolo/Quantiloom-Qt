@@ -221,6 +221,10 @@ quantiloom::GroundParams ViewportWindow::ground() const {
     return m_renderer ? m_renderer->ground() : quantiloom::GroundParams{};
 }
 
+quantiloom::PathControls ViewportWindow::pathControls() const {
+    return m_renderer ? m_renderer->pathControls() : quantiloom::PathControls{};
+}
+
 quantiloom::SkyDistribution ViewportWindow::skyDistribution() const {
     return m_renderer ? m_renderer->skyDistribution() : quantiloom::SkyDistribution::Isotropic;
 }
@@ -312,6 +316,10 @@ void ViewportWindow::setSkyDistribution(quantiloom::SkyDistribution distribution
 
 void ViewportWindow::setPragueSky(const quantiloom::PragueSkyParams& params) {
     withRenderer([params](ViewportRenderer& r) { r.setPragueSky(params); });
+}
+
+void ViewportWindow::setPathControls(const quantiloom::PathControls& controls) {
+    withRenderer([controls](ViewportRenderer& r) { r.setPathControls(controls); });
 }
 
 void ViewportWindow::updateMaterial(int index, const quantiloom::Material& material) {

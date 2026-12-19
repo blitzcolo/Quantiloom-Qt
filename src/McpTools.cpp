@@ -26,6 +26,7 @@
 
 #include "MainWindow.hpp"
 
+#include "PathControlNames.hpp"
 #include "SkyNames.hpp"
 #include "ThermalNames.hpp"
 
@@ -332,6 +333,18 @@ struct SkyToolState {
     bool operator==(const SkyToolState&) const = default;
 };
 
+/// The path controls as ql_get_status and ql_set_path_controls report them.
+/// radiance_terms is ["all"] for the beauty frame, which is the SDK's 0.
+void WritePathControls(QJsonObject& out, const quantiloom::PathControls& controls) {
+    out["max_path_depth"] = static_cast<int>(controls.maxPathDepth);
+    QStringList terms = pathcontrolnames::radianceTermNames(controls.radianceTerms);
+    if (terms.isEmpty()) terms << QStringLiteral("all");
+    out["radiance_terms"] = QJsonArray::fromStringList(terms);
+    out["sky_estimator"] = pathcontrolnames::skyEstimatorName(controls.skyEstimator);
+    out["sky_visibility"] = controls.skyVisibility;
+    out["sky_portals"] = controls.skyPortals;
+}
+
 /// What both thermal tools return: what was asked for, and what the solver did
 /// with it. One shape, so an agent that set something reads its outcome in the
 /// same fields it would poll.
@@ -371,6 +384,8 @@ QJsonObject ThermalStatusJson(bool enabled, double time_h,
     out["lateral_conduction"] = params.lateralConduction;
     out["sun_memory_lags"] = static_cast<int>(params.sunMemoryLags);
     out["sun_correction"] = params.sunCorrection;
+    out["sun_occlusion"] = params.sunOcclusion;
+    out["sky_occlusion"] = params.skyOcclusion;
     out["parameter_sensitivities"] = QJsonArray::fromStringList(
         thermalnames::sensitivityNames(params.parameterSensitivities));
 
@@ -552,7 +567,10 @@ void MainWindow::registerMcpTools() {
         tool.description =
             "What Studio is rendering right now: accumulated and target samples, spectral mode, "
             "wavelength, debug visualisation mode, the extent being traced, whether a scene is "
-            "loaded and whether the document has unsaved changes.\n"
+            "loaded and whether the document has unsaved changes. It also reports the sky "
+            "(distribution, turbidity, Prague inputs) and the five path controls "
+            "(max_path_depth, radiance_terms, sky_estimator, sky_visibility, sky_portals; "
+            "radiance_terms is [\"all\"] for the normal image).\n"
             "\n"
             "Cheap. Prefer it to ql_capture_viewport when a number would answer the question -- "
             "poll it to watch accumulation converge, since there is no convergence metric to wait "
@@ -605,6 +623,7 @@ void MainWindow::registerMcpTools() {
             if (m_viewport->skyDistribution() == quantiloom::SkyDistribution::Prague) {
                 out["prague"] = WritePragueSky(m_viewport->pragueSky());
             }
+            WritePathControls(out, m_viewport->pathControls());
             return Json(out);
         };
         add(tool);
@@ -1433,6 +1452,116 @@ void MainWindow::registerMcpTools() {
 
     {
         mcp::ToolDef tool;
+        tool.name = "ql_set_path_controls";
+        tool.description =
+            "How the path tracer estimates a path: its depth, which radiance terms the "
+            "primary vertex keeps, how a vertex owes the sky, and two variance reductions. Give "
+            "any subset; what is left out keeps its current value.\n"
+            "\n"
+            "max_path_depth is the most scattering events one camera ray carries, 0 to 8; 0 "
+            "shades the primary hit with its local terms only, and what lies past the cut is "
+            "the analytic sky, not black. radiance_terms is an array of names -- emission, sun, "
+            "sky, indirect, background, path (the NN atmosphere's view path), other -- or the "
+            "string 'all' for the normal image; keeping some takes the render apart. "
+            "sky_estimator is 'residual' (an analytic sky term plus a traced occlusion "
+            "residual, the default) or 'traced' (no analytic term: a plain path tracer). These "
+            "three change the image on purpose. sky_visibility (on by default) scales the sky's "
+            "control variate by each triangle's measured visibility, and sky_portals (off by "
+            "default) aims part of an indoor bounce through the scene's panes of glass, about "
+            "10-15% slower: both keep the mean and only move noise, and portals pay for "
+            "themselves in a room lit through windows.\n"
+            "\n"
+            "RGB mode has no term split and no traced estimator, so it renders every term with "
+            "the residual estimator whatever is set here; the values are kept for when the mode "
+            "changes. Undoable, as one step. Resets accumulation. The result is the controls as "
+            "applied.";
+        tool.inputSchemaJson = R"({
+  "type": "object",
+  "properties": {
+    "max_path_depth": {"type": "integer", "minimum": 0, "maximum": 8},
+    "radiance_terms": {"description": "An array of term names (emission, sun, sky, indirect, background, path, other) or the string 'all'."},
+    "sky_estimator": {"type": "string", "enum": ["residual", "traced"]},
+    "sky_visibility": {"type": "boolean"},
+    "sky_portals": {"type": "boolean"}
+  }
+})";
+        tool.handler = [this](const quantiloom::String& argumentsJson) {
+            QJsonObject args;
+            mcp::ToolResult error;
+            if (!ParseArgs(argumentsJson, args, error)) {
+                return error;
+            }
+
+            const quantiloom::PathControls before = m_viewport->pathControls();
+            quantiloom::PathControls after = before;
+            if (args.contains(QStringLiteral("max_path_depth"))) {
+                const QJsonValue value = args.value(QStringLiteral("max_path_depth"));
+                const double depth = value.toDouble(-1.0);
+                if (!value.isDouble() || depth != std::floor(depth) || depth < 0.0 ||
+                    depth > static_cast<double>(quantiloom::kMaxPathDepthLimit)) {
+                    return mcp::ToolResult::Error("max_path_depth must be an integer in [0, 8]");
+                }
+                after.maxPathDepth = static_cast<quantiloom::u32>(depth);
+            }
+            if (args.contains(QStringLiteral("radiance_terms"))) {
+                const QJsonValue value = args.value(QStringLiteral("radiance_terms"));
+                QStringList names;
+                if (value.isString()) {
+                    names << value.toString();
+                } else if (value.isArray()) {
+                    for (const QJsonValue& entry : value.toArray()) {
+                        if (!entry.isString()) {
+                            return mcp::ToolResult::Error(
+                                "radiance_terms entries must be strings");
+                        }
+                        names << entry.toString();
+                    }
+                } else {
+                    return mcp::ToolResult::Error(
+                        "radiance_terms must be an array of names or the string 'all'");
+                }
+                if (names.isEmpty()) {
+                    return mcp::ToolResult::Error(
+                        "radiance_terms is empty; give term names, or 'all' for every term");
+                }
+                QStringList unknown;
+                after.radianceTerms = pathcontrolnames::radianceTermMask(names, &unknown);
+                if (!unknown.isEmpty()) {
+                    return mcp::ToolResult::Error(
+                        "unknown radiance term(s): " + unknown.join(QStringLiteral(", ")).toStdString() +
+                        "; expected emission, sun, sky, indirect, background, path, other or all");
+                }
+            }
+            if (args.contains(QStringLiteral("sky_estimator"))) {
+                const QString name = args.value(QStringLiteral("sky_estimator")).toString();
+                if (name != QLatin1String("residual") && name != QLatin1String("traced")) {
+                    return mcp::ToolResult::Error("sky_estimator must be 'residual' or 'traced'");
+                }
+                after.skyEstimator = pathcontrolnames::skyEstimatorFromName(name);
+            }
+            for (const auto& [key, field] :
+                 {std::pair{"sky_visibility", &after.skyVisibility},
+                  std::pair{"sky_portals", &after.skyPortals}}) {
+                const QString name = QString::fromLatin1(key);
+                if (!args.contains(name)) continue;
+                if (!args.value(name).isBool()) {
+                    return mcp::ToolResult::Error(std::string(key) + " must be a boolean");
+                }
+                *field = args.value(name).toBool();
+            }
+
+            // Through the history, like every other route into these settings.
+            requestPathControls(after);
+
+            QJsonObject out;
+            WritePathControls(out, m_viewport->pathControls());
+            return Json(out);
+        };
+        add(tool);
+    }
+
+    {
+        mcp::ToolDef tool;
         tool.name = "ql_set_thermal";
         tool.description =
             "Drive the surface energy balance: whether it runs, what hour of the simulated day "
@@ -1482,7 +1611,9 @@ void MainWindow::registerMcpTools() {
     "convection_stable_damping": {"type": "number", "description": "Louis damping applied when the surface is colder than the air. Read only under stability."},
     "lateral_conduction": {"type": "boolean", "description": "Let heat cross the edge between two triangles of one object. Turning it on rebuilds the mesh, not just a flag, because the shared edges are only carried when asked for. CPU stepper."},
     "sun_memory_lags": {"type": "integer", "description": "How many of the sun's recent columns carry a tangent of their own, so a shading pass can trace a shadow at the hour it was cast instead of assuming it looked like now. Each slot costs a state vector and a ray per shaded pixel. CPU stepper."},
-    "sun_correction": {"type": "boolean", "description": "Carry dT/dv, so a shadow edge is resolved inside a triangle rather than at its border. Off gives one temperature per triangle, which is what the correction has to be measured against; it sizes the tangent out of the state rather than hiding it at the shader."},
+    "sun_correction": {"type": "boolean", "description": "Carry dT/dv, so a shadow edge is resolved inside a triangle rather than at its border. Off gives one temperature per triangle, which is what the correction has to be measured against; it sizes the tangent out of the state rather than hiding it at the shader. Ignored while sun_occlusion is false."},
+    "sun_occlusion": {"type": "boolean", "description": "Whether the scene's geometry shades the sun. False: every element's sun visibility is its facing alone, as in an open field, and sun_correction is ignored (it would restore the shadows). A change re-measures the geometry."},
+    "sky_occlusion": {"type": "boolean", "description": "Whether neighbouring surfaces and the scene block the sky. False: no view-factor exchange with neighbours and every sky fraction is 1, an open facet under the whole sky. A change re-measures the geometry."},
     "parameter_sensitivities": {"type": "array", "items": {"type": "string", "enum": ["h", "epsilon", "alpha", "k", "rhoc"]},
                                 "description": "Material parameters to differentiate the trajectory with respect to. Empty costs nothing. What they are for is a fit, and the viewport's what-if preview. CPU stepper."}
   }
@@ -1548,6 +1679,14 @@ void MainWindow::registerMcpTools() {
             if (args.contains(QStringLiteral("sun_correction"))) {
                 after.params.sunCorrection =
                     args.value(QStringLiteral("sun_correction")).toBool();
+            }
+            if (args.contains(QStringLiteral("sun_occlusion"))) {
+                after.params.sunOcclusion =
+                    args.value(QStringLiteral("sun_occlusion")).toBool();
+            }
+            if (args.contains(QStringLiteral("sky_occlusion"))) {
+                after.params.skyOcclusion =
+                    args.value(QStringLiteral("sky_occlusion")).toBool();
             }
             if (args.contains(QStringLiteral("sun_memory_lags"))) {
                 after.params.sunMemoryLags = static_cast<quantiloom::u32>(

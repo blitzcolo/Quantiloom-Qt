@@ -3189,6 +3189,98 @@ Remove it from the recent files?</source>
         <source>Draw the sun over the sky as a viewing aid. It is never part of the render: exports, pixel readings and the comparison never contain it.</source>
         <translation>在天空中绘制太阳，仅作观察辅助。它不属于渲染本身：导出、像素读数和对比都不包含它。</translation>
     </message>
+    <message>
+        <source>Path tracing</source>
+        <translation>路径追踪</translation>
+    </message>
+    <message>
+        <source>all</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Path tracing: max depth %1, %2 sky estimator, radiance terms: %3</source>
+        <translation>路径追踪：最大深度 %1，%2 天空估计器，辐亮度分量：%3</translation>
+    </message>
+    <message>
+        <source>&amp;Path Tracing</source>
+        <translation>路径追踪(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Max Path &amp;Depth</source>
+        <translation>最大路径深度(&amp;D)</translation>
+    </message>
+    <message>
+        <source>The most scattering events one camera ray carries. 0 shades the primary hit with its local terms only.</source>
+        <translation>单条相机射线最多携带的散射次数。0 表示只用局部分量着色首个命中点。</translation>
+    </message>
+    <message>
+        <source>Sky &amp;Estimator</source>
+        <translation>天空估计器(&amp;E)</translation>
+    </message>
+    <message>
+        <source>&amp;Traced (plain path tracer)</source>
+        <translation>追踪（纯路径追踪）(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Residual (analytic sky + traced residual)</source>
+        <translation>残差（解析天空 + 追踪残差）(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Sky &amp;Visibility</source>
+        <translation>天空可见性(&amp;V)</translation>
+    </message>
+    <message>
+        <source>Scale the sky&apos;s control variate by each triangle&apos;s measured sky visibility: the same mean, less noise indoors</source>
+        <translation>按每个三角形实测的天空可见性缩放天空的控制变量：均值不变，室内噪声更少</translation>
+    </message>
+    <message>
+        <source>Sky P&amp;ortals (Interiors)</source>
+        <translation>天空入口（室内）(&amp;O)</translation>
+    </message>
+    <message>
+        <source>Aim part of an indoor bounce through the scene&apos;s thin panes of glass: the same mean, less noise in a room lit through windows, about 10-15% slower</source>
+        <translation>把一部分室内弹射朝场景中的薄玻璃窗格方向采样：均值不变，经窗户采光的房间噪声更少，约慢 10-15%</translation>
+    </message>
+    <message>
+        <source>Radiance &amp;Terms</source>
+        <translation>辐亮度分量(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;All Terms</source>
+        <translation>全部分量(&amp;A)</translation>
+    </message>
+    <message>
+        <source>&amp;Emission</source>
+        <translation>自发光(&amp;E)</translation>
+    </message>
+    <message>
+        <source>&amp;Sun</source>
+        <translation>太阳(&amp;S)</translation>
+    </message>
+    <message>
+        <source>S&amp;ky</source>
+        <translation>天空(&amp;K)</translation>
+    </message>
+    <message>
+        <source>&amp;Indirect</source>
+        <translation>间接光(&amp;I)</translation>
+    </message>
+    <message>
+        <source>&amp;Background</source>
+        <translation>背景(&amp;B)</translation>
+    </message>
+    <message>
+        <source>&amp;View Path</source>
+        <translation>视线路径(&amp;V)</translation>
+    </message>
+    <message>
+        <source>&amp;Other</source>
+        <translation>其他(&amp;O)</translation>
+    </message>
+    <message>
+        <source>Which radiance terms the primary vertex keeps. Unticking some takes the render apart and changes the image on purpose; RGB mode has no term split</source>
+        <translation>首个顶点保留哪些辐亮度分量。取消勾选一些会把渲染结果拆开，并有意改变图像；RGB 模式没有分量拆分</translation>
+    </message>
 </context>
 <context>
     <name>MaterialEditorPanel</name>
@@ -4094,6 +4186,86 @@ Pick a node or a material in the scene tree.</source>
     <message>
         <source>%1 x %2  -  zoom %3%</source>
         <translation>%1 x %2  -  缩放 %3%</translation>
+    </message>
+    <message>
+        <source>Path tracing</source>
+        <translation>路径追踪</translation>
+    </message>
+    <message>
+        <source>Max path depth:</source>
+        <translation>最大路径深度：</translation>
+    </message>
+    <message>
+        <source>The most scattering events one camera ray carries, 0 to 8. 0 shades the primary hit with its local terms only; what lies past the cut is the analytic sky, not black. Changes the image on purpose.</source>
+        <translation>单条相机射线最多携带的散射次数，0 到 8。0 表示只用局部分量着色首个命中点；截断之后的部分取解析天空，而不是黑色。会有意改变图像。</translation>
+    </message>
+    <message>
+        <source>Sky estimator:</source>
+        <translation>天空估计器：</translation>
+    </message>
+    <message>
+        <source>Residual (analytic sky + traced residual)</source>
+        <translation>残差（解析天空 + 追踪残差）</translation>
+    </message>
+    <message>
+        <source>Traced (plain path tracer)</source>
+        <translation>追踪（纯路径追踪）</translation>
+    </message>
+    <message>
+        <source>How a vertex owes the sky it reflects. Residual: an analytic sky term plus a traced occlusion residual. Traced: no analytic term, the bounce ray carries all of it, as in a plain path tracer. Changes the image on purpose. RGB mode has no traced estimator and keeps Residual.</source>
+        <translation>顶点如何得到所反射的天空光。残差：解析天空项加上追踪得到的遮挡残差。追踪：没有解析项，由反弹射线承担全部，等同于纯路径追踪。会有意改变图像。RGB 模式没有追踪估计器，始终使用残差。</translation>
+    </message>
+    <message>
+        <source>Sky visibility</source>
+        <translation>天空可见性</translation>
+    </message>
+    <message>
+        <source>Scales the sky&apos;s control variate by each triangle&apos;s measured sky visibility. The same mean with less noise indoors; it moves noise, not the image.</source>
+        <translation>按每个三角形实测的天空可见性缩放天空的控制变量。均值不变，室内噪声更少；它只改变噪声，不改变图像。</translation>
+    </message>
+    <message>
+        <source>Sky portals (interiors)</source>
+        <translation>天空入口（室内）</translation>
+    </message>
+    <message>
+        <source>Aims part of an indoor diffuse bounce through the scene&apos;s thin panes of glass. Helps rooms lit through windows and costs about 10-15% in time; it moves noise, not the mean.</source>
+        <translation>把一部分室内漫反射弹射朝场景中的薄玻璃窗格方向采样。有利于经窗户采光的房间，约增加 10-15% 的耗时；它只改变噪声，不改变均值。</translation>
+    </message>
+    <message>
+        <source>Radiance terms:</source>
+        <translation>辐亮度分量：</translation>
+    </message>
+    <message>
+        <source>Which radiance terms the primary vertex keeps. All checked is the normal image; unchecking some takes the render apart and changes the image on purpose. RGB mode has no term split and always renders all of them.</source>
+        <translation>首个顶点保留哪些辐亮度分量。全部勾选即正常图像；取消勾选一些会把渲染结果拆开，并有意改变图像。RGB 模式没有分量拆分，始终渲染全部分量。</translation>
+    </message>
+    <message>
+        <source>Emission</source>
+        <translation>自发光</translation>
+    </message>
+    <message>
+        <source>Sun</source>
+        <translation>太阳</translation>
+    </message>
+    <message>
+        <source>Sky</source>
+        <translation>天空</translation>
+    </message>
+    <message>
+        <source>Indirect</source>
+        <translation>间接光</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>背景</translation>
+    </message>
+    <message>
+        <source>View path</source>
+        <translation>视线路径</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>其他</translation>
     </message>
 </context>
 <context>
@@ -6195,6 +6367,26 @@ Coverage — %3</source>
         <source>CSV files (*.csv);;All files (*)</source>
         <translation>CSV 文件 (*.csv);;所有文件 (*)</translation>
     </message>
+    <message>
+        <source>Sun shadows from the scene</source>
+        <translation>场景对太阳的遮挡</translation>
+    </message>
+    <message>
+        <source>On: the scene&apos;s own geometry shades the sun, so a surface behind a wall stays cool. Off: every element&apos;s sun visibility is its facing alone, as in an open field, and the shadow-edge correction is unavailable because it would restore the shadows.</source>
+        <translation>开启：场景自身的几何体遮挡太阳，墙后的表面保持较凉。关闭：每个单元的太阳可见性仅取决于其朝向，如同空旷场地，此时阴影边缘修正不可用，因为它会把阴影恢复出来。</translation>
+    </message>
+    <message>
+        <source>Sky and neighbour occlusion</source>
+        <translation>天空与邻近表面遮挡</translation>
+    </message>
+    <message>
+        <source>On: each element&apos;s sky fraction and its radiative exchange with neighbouring surfaces are measured from the scene. Off: no exchange with neighbours, and every sky fraction is 1 -- an open facet under the whole sky.</source>
+        <translation>开启：每个单元的天空比例及其与邻近表面的辐射交换均按场景测得。关闭：不与邻近表面交换，且所有天空比例为 1——即处于整片天空之下的开阔面片。</translation>
+    </message>
+    <message>
+        <source>Unavailable while sun shadows from the scene are off: the correction would restore them.</source>
+        <translation>场景对太阳的遮挡关闭时不可用：该修正会把阴影恢复出来。</translation>
+    </message>
 </context>
 <context>
     <name>TimelinePanel</name>
@@ -6447,6 +6639,10 @@ Right-drag orbits the camera, middle-drag pans, the wheel zooms; G/R/T switch tr
     <message>
         <source>Switching spectral mode…</source>
         <translation>正在切换光谱模式…</translation>
+    </message>
+    <message>
+        <source>Applying path controls…</source>
+        <translation>正在应用路径追踪设置…</translation>
     </message>
     <message>
         <source>Switching debug visualization…</source>

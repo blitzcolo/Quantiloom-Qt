@@ -64,6 +64,9 @@ enum class CommandId {
     ModifySkyDistribution = 20,
     // The Prague sky model's dataset, visibility, altitude and albedo.
     ModifyPragueSky = 21,
+    // The five [renderer] path-estimation keys: depth, radiance terms, sky
+    // estimator, sky visibility and sky portals, as one snapshot.
+    ModifyPathControls = 22,
 };
 
 /**

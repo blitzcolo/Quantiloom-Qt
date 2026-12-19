@@ -15,7 +15,10 @@
 
 #include <optional>
 
+#include <renderer/PathControls.hpp>
 #include <scene/Scene.hpp>
+
+#include <QList>
 
 QT_BEGIN_NAMESPACE
 class QSpinBox;
@@ -80,6 +83,16 @@ public:
     /// here, so they cannot offer what this combo refuses.
     [[nodiscard]] bool vertexColorsSelectable() const;
 
+    /// The five path-estimation keys as the Path tracing group holds them. All
+    /// seven terms checked is radianceTerms == 0, the beauty frame.
+    [[nodiscard]] quantiloom::PathControls pathControls() const;
+    /// Show the controls without emitting pathControlsRequested; the shell's
+    /// dispatcher calls this.
+    void setPathControls(const quantiloom::PathControls& controls);
+    /// RGB mode has no radiance-term split and no traced estimator, so those
+    /// two controls are disabled there (their values are kept).
+    void setPathSplitAvailable(bool available);
+
 signals:
     void sppChanged(uint32_t spp);
     /// A resolution control was changed by hand. The shell applies it through
@@ -96,6 +109,10 @@ signals:
     /// The vertex-colour combo was changed by hand. The shell records it and
     /// applies it through its dispatcher, which re-applies the document.
     void vertexColorModeRequested(const QString& mode);
+    /// A path control was changed by hand. The shell records it and applies it
+    /// through its one dispatcher, which the Render menu and
+    /// ql_set_path_controls share.
+    void pathControlsRequested(const quantiloom::PathControls& controls);
 
 private slots:
     void onSppPresetChanged(int index);
@@ -138,5 +155,11 @@ private:
     QVBoxLayout* m_displayLayout = nullptr;
     QComboBox* m_vertexColorCombo = nullptr;
     QLabel* m_vertexColorHint = nullptr;
+    QSpinBox* m_pathDepthSpin = nullptr;
+    QComboBox* m_skyEstimatorCombo = nullptr;
+    QCheckBox* m_skyVisibilityCheck = nullptr;
+    QCheckBox* m_skyPortalsCheck = nullptr;
+    QLabel* m_termsCaption = nullptr;
+    QList<QCheckBox*> m_termChecks;   // one per RadianceTerm bit, in bit order
     std::optional<quantiloom::SceneVertexColors> m_vertexColorState;
 };

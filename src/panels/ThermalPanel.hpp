@@ -87,6 +87,10 @@ private:
     void updateStatusText();
     void updateProbeCaption();
     void updateInitialTemperatureEnabled();
+    /// The shadow-edge correction means nothing without scene shadows, so its
+    /// box is disabled (value kept) while sun occlusion is off, and its tooltip
+    /// says why. Also run on a language change.
+    void updateSunCorrectionEnabled();
     void updateSolveDependentEnabled();
 
     /// Set when the global clock owns the hour; the caption and the slider's
@@ -140,6 +144,11 @@ private:
     /// rather than hiding it at the shader, so the comparison is of two solves
     /// and not of one solve shown two ways.
     QCheckBox* m_sunCorrectionCheck = nullptr;
+    /// The other two measurement switches: scene shadows on the sun, and the
+    /// sky fraction and neighbour exchange. Off for either is how a result is
+    /// compared against the same scene in the open.
+    QCheckBox* m_sunOcclusionCheck = nullptr;
+    QCheckBox* m_skyOcclusionCheck = nullptr;
     QLabel* m_forcingCaption = nullptr;
 
     // Status

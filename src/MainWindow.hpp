@@ -36,6 +36,7 @@
 #include <postprocess/Thermography.hpp>
 #include <renderer/DisplayControl.hpp>
 #include <renderer/Pick.hpp>
+#include <renderer/PathControls.hpp>
 #include <renderer/ThermalControl.hpp>
 
 #include <optional>
@@ -345,6 +346,12 @@ private:
     /// and ql_set_sky_distribution all land in this one dispatcher.
     void applyPragueSky(const quantiloom::PragueSkyParams& params);
     void editPragueSky(const quantiloom::PragueSkyParams& params);
+    /// The single place the five path-estimation keys are applied: renderer and
+    /// Render panel, and so what a load, an undo or a tool call shows. The
+    /// Render ▸ Path Tracing menu, the panel's group and ql_set_path_controls
+    /// all enter through requestPathControls(), which adds the history entry.
+    void applyPathControls(const quantiloom::PathControls& controls);
+    void requestPathControls(const quantiloom::PathControls& controls);
     void applyEnvironmentMap(const QString& path, bool enabled);
     void applyAtmosphere(const quantiloom::AtmosphereNNConfig& config);
     void applySensorEnabled(bool enabled);
@@ -727,6 +734,11 @@ private:
     /// where a document's answer is kept between the load that read it and the
     /// panel that shows it.
     bool m_thermalSunCorrection = true;
+    /// The two occlusion switches, owned by checkboxes on the thermal panel in
+    /// the same way: where a document's answer is kept between the load that
+    /// read it and the panel that shows it.
+    bool m_thermalSunOcclusion = true;
+    bool m_thermalSkyOcclusion = true;
     /// Where a dump would go. Carried rather than driven: the write is an
     /// explicit menu action, because a viewport re-solves on every scrub of
     /// the hour slider and a parameter that wrote a file each time would turn
@@ -882,6 +894,16 @@ private:
     QMenu* m_skyDistributionMenu = nullptr;
     QActionGroup* m_skyDistributionGroup = nullptr;
     QAction* m_pragueDatasetAction = nullptr;
+    QMenu* m_pathTracingMenu = nullptr;
+    QMenu* m_pathDepthMenu = nullptr;
+    QActionGroup* m_pathDepthGroup = nullptr;
+    QMenu* m_skyEstimatorMenu = nullptr;
+    QActionGroup* m_skyEstimatorGroup = nullptr;
+    QAction* m_skyVisibilityAction = nullptr;
+    QAction* m_skyPortalsAction = nullptr;
+    QMenu* m_radianceTermsMenu = nullptr;
+    QAction* m_allTermsAction = nullptr;
+    QList<QAction*> m_radianceTermActions;   // one per RadianceTerm bit, in bit order
     QAction* m_cameraSimulationAction = nullptr;
     QAction* m_thermalSolveAction = nullptr;
     QAction* m_autoExportAction = nullptr;

@@ -29,6 +29,7 @@
 #include <atmos/AtmosphereNNConfig.hpp>
 #include <postprocess/CameraPipeline.hpp>
 #include <postprocess/Thermography.hpp>
+#include <renderer/PathControls.hpp>
 #include <renderer/ThermalControl.hpp>
 #include <renderer/TimelineControl.hpp>
 // For SolarLutSpec, held by value in an optional below (optional forbids an
@@ -152,6 +153,11 @@ public:
     /// distribution, so choosing Prague later finds them; the accumulation
     /// restarts only while Prague is the sky, the one time the SDK reads them.
     void setPragueSky(const quantiloom::PragueSkyParams& params);
+    /// The five [renderer] path-estimation keys (depth, radiance terms, sky
+    /// estimator, sky visibility, sky portals). Stored as asked, so a switch to
+    /// RGB, where the SDK forces some of them, does not forget the choice.
+    /// Every one changes the accumulation, so the setter restarts it.
+    void setPathControls(const quantiloom::PathControls& controls);
     void updateMaterial(int index, const quantiloom::Material& material);
     int addComplexRefractiveIndex(const quantiloom::ComplexRefractiveIndex& cri);
 
@@ -254,6 +260,7 @@ public:
     }
     [[nodiscard]] float skyTurbidity() const { return m_skyTurbidity; }
     [[nodiscard]] const quantiloom::PragueSkyParams& pragueSky() const { return m_pragueSky; }
+    [[nodiscard]] const quantiloom::PathControls& pathControls() const { return m_pathControls; }
     [[nodiscard]] quantiloom::SpectralMode spectralMode() const { return m_spectralMode; }
     [[nodiscard]] float wavelength() const { return m_wavelength; }
     [[nodiscard]] const quantiloom::AtmosphereNNConfig& atmosphericConfig() const {
@@ -795,6 +802,10 @@ private:
     quantiloom::SkyDistribution m_skyDistribution = quantiloom::SkyDistribution::Isotropic;
     float m_skyTurbidity = 3.0f;
     quantiloom::PragueSkyParams m_pragueSky;
+
+    // [renderer] path controls (stored for a context rebuild and a bare-model
+    // load; a fresh config open takes them from the context)
+    quantiloom::PathControls m_pathControls;
 
     // Atmosphere configuration (NN MODTRAN surrogate)
     quantiloom::AtmosphereNNConfig m_atmosphericConfig;  // Default: disabled

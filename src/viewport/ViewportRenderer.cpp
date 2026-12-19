@@ -865,7 +865,7 @@ void ViewportRenderer::loadScene(const QString& filePath, bool adoptSceneCamera)
         [&result, usd, path = filePath.toStdString(),
          lighting = m_hasLightingParams ? std::optional(m_lightingParams) : std::nullopt,
          ground = m_ground, skyDistribution = m_skyDistribution,
-         skyTurbidity = m_skyTurbidity, pragueSky = m_pragueSky,
+         skyTurbidity = m_skyTurbidity, pragueSky = m_pragueSky, pathControls = m_pathControls,
          mode = m_spectralMode, debugView = m_debugMode, spp = m_targetSPP,
          seed = m_samplingSeed, wavelengthNm = m_wavelength](quantiloom::ExternalRenderContext& context) {
             result = usd ? context.LoadSceneFromUsd(path) : context.LoadSceneFromGltf(path);
@@ -881,7 +881,9 @@ void ViewportRenderer::loadScene(const QString& filePath, bool adoptSceneCamera)
             // built once, from the right dataset, rather than twice.
             context.SetPragueSky(pragueSky);
             context.SetSkyDistribution(skyDistribution, skyTurbidity);
+            // After the mode: the SDK reads RGB's limits off the mode it holds.
             context.SetSpectralMode(mode);
+            context.SetPathControls(pathControls);
             context.SetDebugMode(debugView);
             context.SetSPP(spp);
             context.SetSamplingSeed(seed);
@@ -1067,6 +1069,7 @@ bool ViewportRenderer::applyConfigToContext(bool isFreshOpen) {
         m_skyDistribution = m_renderContext->GetSkyDistribution();
         m_skyTurbidity = m_renderContext->GetSkyTurbidity();
         m_pragueSky = m_renderContext->GetPragueSky();
+        m_pathControls = m_renderContext->GetPathControls();
         m_spectralMode = m_renderContext->GetSpectralMode();
         m_wavelength = m_renderContext->GetWavelength();
         m_targetSPP = m_renderContext->GetSPP();
@@ -1110,6 +1113,7 @@ bool ViewportRenderer::applyConfigToContext(bool isFreshOpen) {
         m_renderContext->SetPragueSky(m_pragueSky);
         m_renderContext->SetSkyDistribution(m_skyDistribution, m_skyTurbidity);
         m_renderContext->SetSpectralMode(m_spectralMode);
+        m_renderContext->SetPathControls(m_pathControls);
         m_renderContext->SetWavelength(m_wavelength);
         m_renderContext->SetSPP(m_targetSPP);
         m_renderContext->SetSamplingSeed(m_samplingSeed);
@@ -1410,8 +1414,13 @@ void ViewportRenderer::setSpectralMode(quantiloom::SpectralMode mode) {
         // The first switch to a mode since the scene loaded builds its pipeline
         // variant; every later one is a lookup.
         runContextJob(tr("Switching spectral mode\u2026"),
-                      [mode](quantiloom::ExternalRenderContext& context) {
+                      [mode, pathControls = m_pathControls](
+                          quantiloom::ExternalRenderContext& context) {
                           context.SetSpectralMode(mode);
+                          // RGB has no term split and no traced sky, so the SDK
+                          // forced those off when it was in RGB; the stored
+                          // choice comes back when a mode that has them does.
+                          context.SetPathControls(pathControls);
                       });
         resetAccumulation();
     }
@@ -1452,6 +1461,19 @@ void ViewportRenderer::setSkyDistribution(quantiloom::SkyDistribution distributi
     m_skyTurbidity = turbidity;
     if (m_renderContext) {
         m_renderContext->SetSkyDistribution(distribution, turbidity);
+        resetAccumulation();
+    }
+}
+
+void ViewportRenderer::setPathControls(const quantiloom::PathControls& controls) {
+    m_pathControls = controls;  // Store for restore
+    if (m_renderContext) {
+        // Depth, terms and estimator select a pipeline variant, which the first
+        // time is a build, so this runs as a job like a spectral mode switch.
+        runContextJob(tr("Applying path controls\u2026"),
+                      [controls](quantiloom::ExternalRenderContext& context) {
+                          context.SetPathControls(controls);
+                      });
         resetAccumulation();
     }
 }

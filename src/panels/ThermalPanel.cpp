@@ -169,6 +169,13 @@ void ThermalPanel::setupUi() {
     m_forcingCaption = new QLabel(m_paramsGroup);
     paramsLayout->addRow(m_forcingCaption, forcingRow);
 
+    m_sunOcclusionCheck = new QCheckBox(m_paramsGroup);
+    m_sunOcclusionCheck->setChecked(true);
+    paramsLayout->addRow(QString(), m_sunOcclusionCheck);
+    m_skyOcclusionCheck = new QCheckBox(m_paramsGroup);
+    m_skyOcclusionCheck->setChecked(true);
+    paramsLayout->addRow(QString(), m_skyOcclusionCheck);
+
     m_sunCorrectionCheck = new QCheckBox(m_paramsGroup);
     m_sunCorrectionCheck->setChecked(true);
     paramsLayout->addRow(QString(), m_sunCorrectionCheck);
@@ -196,6 +203,9 @@ void ThermalPanel::setupUi() {
     connect(m_exchangeTopKSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, paramSlot);
     connect(m_checkpointStrideSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, paramSlot);
     connect(m_sunCorrectionCheck, &QCheckBox::toggled, this, paramSlot);
+    connect(m_sunOcclusionCheck, &QCheckBox::toggled, this, [this] { updateSunCorrectionEnabled(); });
+    connect(m_sunOcclusionCheck, &QCheckBox::toggled, this, paramSlot);
+    connect(m_skyOcclusionCheck, &QCheckBox::toggled, this, paramSlot);
 
     mainLayout->addWidget(m_paramsGroup);
 
@@ -329,11 +339,19 @@ void ThermalPanel::retranslateUi() {
            "extraterrestrial column -- its direct and diffuse columns too, "
            "evaluated at each row's air temperature and humidity."));
     m_sunCorrectionCheck->setText(tr("Shadow-edge correction"));
-    m_sunCorrectionCheck->setToolTip(
-        tr("Carry dT/dv through the trajectory, so a shading pass resolves a "
-           "shadow edge inside a triangle rather than at its border. Off gives "
-           "one temperature per triangle, which is what the correction has to "
-           "be measured against."));
+    m_sunOcclusionCheck->setText(tr("Sun shadows from the scene"));
+    m_sunOcclusionCheck->setToolTip(
+        tr("On: the scene's own geometry shades the sun, so a surface behind a wall "
+           "stays cool. Off: every element's sun visibility is its facing alone, as in "
+           "an open field, and the shadow-edge correction is unavailable because it "
+           "would restore the shadows."));
+    m_skyOcclusionCheck->setText(tr("Sky and neighbour occlusion"));
+    m_skyOcclusionCheck->setToolTip(
+        tr("On: each element's sky fraction and its radiative exchange with "
+           "neighbouring surfaces are measured from the scene. Off: no exchange with "
+           "neighbours, and every sky fraction is 1 -- an open facet under the whole "
+           "sky."));
+    updateSunCorrectionEnabled();
     m_statusGroup->setTitle(tr("Status"));
     updateStatusText();
     m_whatIfGroup->setTitle(tr("What if"));
@@ -366,6 +384,22 @@ void ThermalPanel::updateTimeGroupText() {
                "steps to it from the start time under Solver Parameters."));
     }
     m_timeSlider->setToolTip(m_timeSpin->toolTip());
+}
+
+void ThermalPanel::updateSunCorrectionEnabled() {
+    const bool shadows = m_sunOcclusionCheck->isChecked();
+    m_sunCorrectionCheck->setEnabled(shadows);
+    QString tip =
+        tr("Carry dT/dv through the trajectory, so a shading pass resolves a "
+           "shadow edge inside a triangle rather than at its border. Off gives "
+           "one temperature per triangle, which is what the correction has to "
+           "be measured against.");
+    if (!shadows) {
+        tip += QLatin1Char('\n') +
+               tr("Unavailable while sun shadows from the scene are off: the correction "
+                  "would restore them.");
+    }
+    m_sunCorrectionCheck->setToolTip(tip);
 }
 
 void ThermalPanel::updateInitialTemperatureEnabled() {
@@ -410,6 +444,9 @@ void ThermalPanel::setParams(const quantiloom::ThermalSolveParams& p) {
     m_skyTemperatureK = p.skyTemperature_K;
     m_relativeHumidity = p.relativeHumidity;
     m_sunCorrectionCheck->setChecked(p.sunCorrection);
+    m_sunOcclusionCheck->setChecked(p.sunOcclusion);
+    m_skyOcclusionCheck->setChecked(p.skyOcclusion);
+    updateSunCorrectionEnabled();
     m_convectionModel = p.convectionModel;
     m_convectionWindA = p.convectionWindA_W_m2K;
     m_convectionWindB = p.convectionWindB_W_s_m3K;
@@ -523,6 +560,8 @@ quantiloom::ThermalSolveParams ThermalPanel::params() const {
     p.skyTemperature_K = m_skyTemperatureK;
     p.relativeHumidity = m_relativeHumidity;
     p.sunCorrection = m_sunCorrectionCheck->isChecked();
+    p.sunOcclusion = m_sunOcclusionCheck->isChecked();
+    p.skyOcclusion = m_skyOcclusionCheck->isChecked();
     p.convectionModel = m_convectionModel;
     p.convectionWindA_W_m2K = m_convectionWindA;
     p.convectionWindB_W_s_m3K = m_convectionWindB;

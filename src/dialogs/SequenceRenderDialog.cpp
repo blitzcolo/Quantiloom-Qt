@@ -36,6 +36,7 @@
 #include <core/Image.hpp>
 #include <io/ImageIO.hpp>
 #include <postprocess/CameraConfigIO.hpp>
+#include <postprocess/PreviewTonemap.hpp>
 #include <renderer/OfflineRenderer.hpp>
 #include <dataset/ExportSession.hpp>
 #include <renderer/RenderDevice.hpp>
@@ -425,6 +426,7 @@ QString SequenceRenderDialog::frameOutputPath(const int index) const {
 bool SequenceRenderDialog::writeFrame(const quantiloom::OfflineRenderOutput& output,
                                       const QString& exrPath, QString* error,
                                       const quantiloom::Config& config,
+                                      const quantiloom::SpectralMode mode,
                                       const quantiloom::camera::CameraOutput* products) {
     // The hyperspectral path streams itself to disk band by band; there is no
     // frame here to write.
@@ -433,6 +435,14 @@ bool SequenceRenderDialog::writeFrame(const quantiloom::OfflineRenderOutput& out
     }
     if (output.radiance.data.empty()) {
         if (error != nullptr) *error = tr("the renderer returned an empty frame");
+        return false;
+    }
+    // Read before anything is written: a frame whose preview cannot be built
+    // should not leave its EXR behind. onStartOrCancel() has already refused a
+    // misspelt operator, so this is the same check made where the value is used.
+    const auto tone = quantiloom::ReadPreviewToneParams(config);
+    if (!tone) {
+        if (error != nullptr) *error = QString::fromStdString(tone.error());
         return false;
     }
 
@@ -472,12 +482,17 @@ bool SequenceRenderDialog::writeFrame(const quantiloom::OfflineRenderOutput& out
     }
 
     // A PNG beside it, the way the CLI writes one: the EXR is the measurement
-    // and the PNG is what a person flicks through.
+    // and the PNG is what a person flicks through, so the physical radiance is
+    // brought into display range by the same operator the CLI uses -- written
+    // raw it is all black in an IR band and all white under a measured sun.
     const QString pngPath =
         QFileInfo(exrPath).absolutePath() + QLatin1Char('/') + QFileInfo(exrPath).completeBaseName() +
         QStringLiteral(".png");
-    const auto& preview = products && products->display
-        ? products->display->image : output.radiance;
+    std::optional<quantiloom::Image> built;
+    if (!(products && products->display)) {
+        built = quantiloom::BuildPreviewImage(output.radiance, mode, tone.value());
+    }
+    const quantiloom::Image& preview = built ? *built : products->display->image;
     if (!write(pngPath, preview, true)) {
         if (error && error->isEmpty()) {
             *error = tr("could not write %1").arg(pngPath);
@@ -742,6 +757,18 @@ void SequenceRenderDialog::onStartOrCancel() {
         return;
     }
 
+    // The CLI refuses a misspelt preview_tonemap before the render is paid
+    // for; so does this. Both modes render the document this was read from, so
+    // the base TOML answers for every frame. A TOML that does not parse is
+    // reported by the frame that parses it.
+    if (const auto base = quantiloom::Config::Parse(baseToml.toStdString()); base.has_value()) {
+        if (const auto tone = quantiloom::ReadPreviewToneParams(base.value()); !tone) {
+            QMessageBox::warning(this, tr("Sequence Failed"),
+                                 QString::fromStdString(tone.error()));
+            return;
+        }
+    }
+
     QDir().mkpath(m_outputDirEdit->text());
 
     if (mode() == Mode::Timeline) {
@@ -872,6 +899,7 @@ void SequenceRenderDialog::startSweepRun(const QString& baseToml) {
                 // every frame and threw it away while reporting them written.
                 QString writeError;
                 if (!writeFrame(output, paths.at(i), &writeError, config,
+                                renderer.value()->Params().mode,
                                 products ? &*products : nullptr)) {
                     error = tr("Frame %1: %2").arg(i + 1).arg(writeError);
                     break;
@@ -1052,6 +1080,7 @@ void SequenceRenderDialog::startTimelineRun() {
                         }
                         QString writeError;
                         if (!writeFrame(output, paths.at(i), &writeError, parsed.value(),
+                                        renderer.value()->Params().mode,
                                         products ? &*products : nullptr)) {
                             error = tr("Frame %1: %2").arg(i + 1).arg(writeError);
                             break;

@@ -127,10 +127,14 @@ private:
     ///
     /// The renderer hands back an image and writes nothing itself -- which is
     /// the caller's job in the CLI too. Doing it here is what makes "N frames
-    /// written" true.
+    /// written" true. The PNG is the CLI's preview: @p mode is the mode the
+    /// frame was rendered in (the renderer's own, not a second reading of the
+    /// config) and the [renderer] preview_* keys of @p config pick the
+    /// operator, so a physical radiance is brought into display range rather
+    /// than clamped.
     static bool writeFrame(const quantiloom::OfflineRenderOutput& output,
                            const QString& exrPath, QString* error,
-                           const quantiloom::Config& config,
+                           const quantiloom::Config& config, quantiloom::SpectralMode mode,
                            const quantiloom::camera::CameraOutput* products = nullptr);
 
     /// Start the timeline run: one renderer, the clock moved between frames.

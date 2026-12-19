@@ -6,6 +6,7 @@
 #include "RenderSettingsPanel.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 #include "../ui/ModeCatalog.hpp"
 #include "../ui/UiStyle.hpp"
@@ -20,6 +21,18 @@
 #include <QCheckBox>
 #include <QFormLayout>
 #include <QSignalBlocker>
+
+namespace {
+
+// The RadianceTerm bits, in the order the checkboxes are listed.
+constexpr quantiloom::u32 kTermBits[] = {
+    quantiloom::kRadianceTermEmission,   quantiloom::kRadianceTermSun,
+    quantiloom::kRadianceTermSky,        quantiloom::kRadianceTermIndirect,
+    quantiloom::kRadianceTermBackground, quantiloom::kRadianceTermPath,
+    quantiloom::kRadianceTermOther,
+};
+
+}  // namespace
 
 RenderSettingsPanel::RenderSettingsPanel(QWidget* parent)
     : PanelBase(parent)
@@ -238,6 +251,101 @@ void RenderSettingsPanel::setupUi() {
 
     mainLayout->addWidget(sceneGroup);
 
+    // --- path tracing ---------------------------------------------------
+    // Every control here emits pathControlsRequested() and nothing more: the
+    // shell applies it through its one dispatcher and pushes the result back
+    // through setPathControls(), so the Render menu and ql_set_path_controls
+    // cannot disagree with what these show.
+    auto* pathGroup = new QGroupBox(this);
+    auto* pathLayout = new QFormLayout(pathGroup);
+
+    m_pathDepthSpin = new QSpinBox(pathGroup);
+    m_pathDepthSpin->setRange(0, static_cast<int>(quantiloom::kMaxPathDepthLimit));
+    m_pathDepthSpin->setValue(static_cast<int>(quantiloom::kMaxPathDepthLimit));
+    m_pathDepthSpin->setKeyboardTracking(false);
+    auto* depthCaption = new QLabel(pathGroup);
+    pathLayout->addRow(depthCaption, m_pathDepthSpin);
+
+    m_skyEstimatorCombo = new QComboBox(pathGroup);
+    m_skyEstimatorCombo->addItem(QString(), static_cast<uint>(quantiloom::kSkyEstimatorResidual));
+    m_skyEstimatorCombo->addItem(QString(), static_cast<uint>(quantiloom::kSkyEstimatorTraced));
+    auto* estimatorCaption = new QLabel(pathGroup);
+    pathLayout->addRow(estimatorCaption, m_skyEstimatorCombo);
+
+    m_skyVisibilityCheck = new QCheckBox(pathGroup);
+    m_skyVisibilityCheck->setChecked(true);
+    pathLayout->addRow(m_skyVisibilityCheck);
+    m_skyPortalsCheck = new QCheckBox(pathGroup);
+    pathLayout->addRow(m_skyPortalsCheck);
+
+    m_termsCaption = new QLabel(pathGroup);
+    pathLayout->addRow(m_termsCaption);
+    for (std::size_t i = 0; i < std::size(kTermBits); ++i) {
+        auto* check = new QCheckBox(pathGroup);
+        check->setChecked(true);
+        m_termChecks.append(check);
+        pathLayout->addRow(check);
+        // Nothing checked has no spelling (0 means every term), so the last
+        // term cannot be unchecked: the box is put back and nothing is asked.
+        connect(check, &QCheckBox::toggled, this, [this, check](bool checked) {
+            if (!checked && !std::any_of(m_termChecks.cbegin(), m_termChecks.cend(),
+                                         [](const QCheckBox* c) { return c->isChecked(); })) {
+                const QSignalBlocker blocker(check);
+                check->setChecked(true);
+                return;
+            }
+            emit pathControlsRequested(pathControls());
+        });
+    }
+
+    const auto emitPath = [this] { emit pathControlsRequested(pathControls()); };
+    connect(m_pathDepthSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, emitPath);
+    connect(m_skyEstimatorCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            emitPath);
+    connect(m_skyVisibilityCheck, &QCheckBox::toggled, this, emitPath);
+    connect(m_skyPortalsCheck, &QCheckBox::toggled, this, emitPath);
+
+    bindText([this, pathGroup, depthCaption, estimatorCaption] {
+        pathGroup->setTitle(tr("Path tracing"));
+        depthCaption->setText(tr("Max path depth:"));
+        m_pathDepthSpin->setToolTip(
+            tr("The most scattering events one camera ray carries, 0 to 8. 0 shades the "
+               "primary hit with its local terms only; what lies past the cut is the "
+               "analytic sky, not black. Changes the image on purpose."));
+        estimatorCaption->setText(tr("Sky estimator:"));
+        m_skyEstimatorCombo->setItemText(0, tr("Residual (analytic sky + traced residual)"));
+        m_skyEstimatorCombo->setItemText(1, tr("Traced (plain path tracer)"));
+        m_skyEstimatorCombo->setToolTip(
+            tr("How a vertex owes the sky it reflects. Residual: an analytic sky term plus a "
+               "traced occlusion residual. Traced: no analytic term, the bounce ray carries "
+               "all of it, as in a plain path tracer. Changes the image on purpose. RGB mode "
+               "has no traced estimator and keeps Residual."));
+        m_skyVisibilityCheck->setText(tr("Sky visibility"));
+        m_skyVisibilityCheck->setToolTip(
+            tr("Scales the sky's control variate by each triangle's measured sky visibility. "
+               "The same mean with less noise indoors; it moves noise, not the image."));
+        m_skyPortalsCheck->setText(tr("Sky portals (interiors)"));
+        m_skyPortalsCheck->setToolTip(
+            tr("Aims part of an indoor diffuse bounce through the scene's thin panes of "
+               "glass. Helps rooms lit through windows and costs about 10-15% in time; it "
+               "moves noise, not the mean."));
+        m_termsCaption->setText(tr("Radiance terms:"));
+        const QString termsTip =
+            tr("Which radiance terms the primary vertex keeps. All checked is the normal "
+               "image; unchecking some takes the render apart and changes the image on "
+               "purpose. RGB mode has no term split and always renders all of them.");
+        m_termsCaption->setToolTip(termsTip);
+        const QString termLabels[] = {tr("Emission"),   tr("Sun"),        tr("Sky"),
+                                      tr("Indirect"),   tr("Background"), tr("View path"),
+                                      tr("Other")};
+        for (int i = 0; i < m_termChecks.size(); ++i) {
+            m_termChecks.at(i)->setText(termLabels[i]);
+            m_termChecks.at(i)->setToolTip(termsTip);
+        }
+    });
+
+    mainLayout->addWidget(pathGroup);
+
     // --- display enhancement (hosted) -----------------------------------
     m_displayGroup = new QGroupBox(this);
     m_displayLayout = new QVBoxLayout(m_displayGroup);
@@ -349,6 +457,48 @@ void RenderSettingsPanel::setDisplayEnhancementWidget(QWidget* widget) {
     }
     m_displayLayout->addWidget(widget);
     m_displayGroup->setVisible(true);
+}
+
+quantiloom::PathControls RenderSettingsPanel::pathControls() const {
+    quantiloom::PathControls controls;
+    controls.maxPathDepth = static_cast<quantiloom::u32>(m_pathDepthSpin->value());
+    quantiloom::u32 mask = 0;
+    for (int i = 0; i < m_termChecks.size(); ++i) {
+        if (m_termChecks.at(i)->isChecked()) mask |= kTermBits[i];
+    }
+    controls.radianceTerms = mask == quantiloom::kRadianceTermAll ? 0u : mask;
+    controls.skyEstimator =
+        static_cast<quantiloom::SkyEstimator>(m_skyEstimatorCombo->currentData().toUInt());
+    controls.skyVisibility = m_skyVisibilityCheck->isChecked();
+    controls.skyPortals = m_skyPortalsCheck->isChecked();
+    return controls;
+}
+
+void RenderSettingsPanel::setPathControls(const quantiloom::PathControls& controls) {
+    const QSignalBlocker depthBlocker(m_pathDepthSpin);
+    const QSignalBlocker estimatorBlocker(m_skyEstimatorCombo);
+    const QSignalBlocker visibilityBlocker(m_skyVisibilityCheck);
+    const QSignalBlocker portalsBlocker(m_skyPortalsCheck);
+    m_pathDepthSpin->setValue(static_cast<int>(controls.maxPathDepth));
+    // By value, like every combo here.
+    m_skyEstimatorCombo->setCurrentIndex(std::max(
+        0, m_skyEstimatorCombo->findData(static_cast<uint>(controls.skyEstimator))));
+    m_skyVisibilityCheck->setChecked(controls.skyVisibility);
+    m_skyPortalsCheck->setChecked(controls.skyPortals);
+    const quantiloom::u32 kept =
+        controls.radianceTerms == 0 ? quantiloom::kRadianceTermAll : controls.radianceTerms;
+    for (int i = 0; i < m_termChecks.size(); ++i) {
+        const QSignalBlocker blocker(m_termChecks.at(i));
+        m_termChecks.at(i)->setChecked((kept & kTermBits[i]) != 0);
+    }
+}
+
+void RenderSettingsPanel::setPathSplitAvailable(bool available) {
+    m_skyEstimatorCombo->setEnabled(available);
+    m_termsCaption->setEnabled(available);
+    for (QCheckBox* check : m_termChecks) {
+        check->setEnabled(available);
+    }
 }
 
 void RenderSettingsPanel::setSampleCount(uint32_t count) {

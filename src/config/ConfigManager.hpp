@@ -20,6 +20,7 @@ class QTextStream;
 #include <glm/glm.hpp>
 #include <renderer/GroundParams.hpp>
 #include <renderer/LightingParams.hpp>
+#include <renderer/PathControls.hpp>
 #include <renderer/SkyDistribution.hpp>
 #include <postprocess/CameraPipeline.hpp>
 #include <postprocess/Thermography.hpp>
@@ -265,13 +266,20 @@ struct SceneConfig {
     /// renderer.seed -- path tracer sampling seed. Same convention as the CLI:
     /// nonzero reproduces, 0 draws a nondeterministic seed each run.
     uint32_t samplingSeed = quantiloom::constants::DEFAULT_SAMPLING_SEED;
-    /// The rest of [renderer] -- max_path_depth, enable_light_sampling,
-    /// texture_lod, radiance_terms, sky_visibility, sky_portals and whatever
-    /// the SDK reads there next -- as the document had it, written back
-    /// unread. Studio has no field for any of them and no reading of what they
-    /// mean, which is ConfigResolve's; [renderer] is regenerated from this
-    /// struct on save, so without it a key with no field was dropped from any
-    /// config Studio touched.
+    /// The five path-estimation keys -- max_path_depth, radiance_terms,
+    /// sky_estimator, sky_visibility, sky_portals -- which the Render panel and
+    /// the Render menu own. Read here only to show and to save; the SDK's own
+    /// reading of the file is what renders, and MainWindow reseeds from it
+    /// after ApplyConfig. Each is written only when it differs from the SDK's
+    /// default, so a document that never named one does not acquire it. None of
+    /// them is in rendererCarried.
+    quantiloom::PathControls pathControls;
+    /// The rest of [renderer] -- enable_light_sampling, texture_lod, the
+    /// preview_* keys and whatever the SDK reads there next -- as the document
+    /// had it, written back unread. Studio has no field for any of them and no
+    /// reading of what they mean, which is ConfigResolve's; [renderer] is
+    /// regenerated from this struct on save, so without it a key with no field
+    /// was dropped from any config Studio touched.
     quantiloom::Config rendererCarried;
 
     // [spectral]
@@ -426,6 +434,15 @@ struct SceneConfig {
     /// suppressing it at the shader, so the viewport shows the field a config
     /// asked for rather than the corrected one with the correction hidden.
     bool thermalSunCorrection = true;
+
+    /// `sun_occlusion = false` takes the scene's shadows off the sun: every
+    /// element's sun visibility is its facing alone, and the SDK then ignores
+    /// sun_correction (the correction would restore the shadows).
+    /// `sky_occlusion = false` drops the view-factor exchange with neighbours
+    /// and treats every facet as open to the whole sky. Both default to true
+    /// and are written only when false.
+    bool thermalSunOcclusion = true;
+    bool thermalSkyOcclusion = true;
 
     /// `dump_elements` names a file the solve writes one row per element into.
     /// Carried rather than driven, and deliberately: the write is an explicit

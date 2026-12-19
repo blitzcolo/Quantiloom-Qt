@@ -24,6 +24,7 @@
 #include "panels/PropertiesPanel.hpp"
 #include "panels/CameraPanel.hpp"
 #include "ThermalNames.hpp"
+#include "PathControlNames.hpp"
 #include "AssetPaths.hpp"
 #include "panels/ComparisonPanel.hpp"
 #include "config/ConfigManager.hpp"
@@ -104,6 +105,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace {
@@ -292,6 +294,7 @@ bool settingsEqual(const quantiloom::ThermalSolveParams& a,
            a.lateralConduction == b.lateralConduction &&
            a.sunMemoryLags == b.sunMemoryLags &&
            a.sunCorrection == b.sunCorrection &&
+           a.sunOcclusion == b.sunOcclusion && a.skyOcclusion == b.skyOcclusion &&
            a.parameterSensitivities == b.parameterSensitivities &&
            // Not a solver input at all -- it records where a dump would go --
            // but a set that differs only here is still a different set, and
@@ -679,6 +682,106 @@ void MainWindow::setupMenus() {
         connect(action, &QAction::triggered, this, [this, id]() { requestVertexColorMode(id); });
     }
     m_vertexColorMenu->menuAction()->setEnabled(false);   // no scene yet
+
+    // The five path-estimation keys. The Render panel's Path tracing group is a
+    // shortcut to this, never the only route; both end in requestPathControls().
+    m_pathTracingMenu = m_renderMenu->addMenu(QString());
+    const auto editPath =
+        [this](const std::function<void(quantiloom::PathControls&)>& change) {
+            quantiloom::PathControls controls = m_viewport->pathControls();
+            change(controls);
+            requestPathControls(controls);
+        };
+
+    m_pathDepthMenu = m_pathTracingMenu->addMenu(QString());
+    m_pathDepthGroup = new QActionGroup(this);
+    m_pathDepthGroup->setExclusive(true);
+    for (quantiloom::u32 depth = 0; depth <= quantiloom::kMaxPathDepthLimit; ++depth) {
+        QAction* action = m_pathDepthMenu->addAction(QString::number(depth));
+        action->setCheckable(true);
+        action->setData(static_cast<int>(depth));
+        m_pathDepthGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [editPath, depth]() {
+            editPath([depth](quantiloom::PathControls& c) { c.maxPathDepth = depth; });
+        });
+    }
+
+    m_skyEstimatorMenu = m_pathTracingMenu->addMenu(QString());
+    m_skyEstimatorGroup = new QActionGroup(this);
+    m_skyEstimatorGroup->setExclusive(true);
+    for (const quantiloom::SkyEstimator estimator :
+         {quantiloom::kSkyEstimatorResidual, quantiloom::kSkyEstimatorTraced}) {
+        QAction* action = m_skyEstimatorMenu->addAction(QString());
+        action->setCheckable(true);
+        action->setData(static_cast<int>(estimator));
+        m_skyEstimatorGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [editPath, estimator]() {
+            editPath([estimator](quantiloom::PathControls& c) { c.skyEstimator = estimator; });
+        });
+    }
+
+    m_skyVisibilityAction = m_pathTracingMenu->addAction(QString());
+    m_skyVisibilityAction->setCheckable(true);
+    connect(m_skyVisibilityAction, &QAction::triggered, this, [editPath](bool on) {
+        editPath([on](quantiloom::PathControls& c) { c.skyVisibility = on; });
+    });
+    m_skyPortalsAction = m_pathTracingMenu->addAction(QString());
+    m_skyPortalsAction->setCheckable(true);
+    connect(m_skyPortalsAction, &QAction::triggered, this, [editPath](bool on) {
+        editPath([on](quantiloom::PathControls& c) { c.skyPortals = on; });
+    });
+
+    m_radianceTermsMenu = m_pathTracingMenu->addMenu(QString());
+    m_allTermsAction = m_radianceTermsMenu->addAction(QString());
+    connect(m_allTermsAction, &QAction::triggered, this, [editPath]() {
+        editPath([](quantiloom::PathControls& c) { c.radianceTerms = 0; });
+    });
+    m_radianceTermsMenu->addSeparator();
+    for (const quantiloom::u32 bit :
+         {quantiloom::kRadianceTermEmission, quantiloom::kRadianceTermSun,
+          quantiloom::kRadianceTermSky, quantiloom::kRadianceTermIndirect,
+          quantiloom::kRadianceTermBackground, quantiloom::kRadianceTermPath,
+          quantiloom::kRadianceTermOther}) {
+        QAction* action = m_radianceTermsMenu->addAction(QString());
+        action->setCheckable(true);
+        action->setData(static_cast<uint>(bit));
+        m_radianceTermActions.append(action);
+        connect(action, &QAction::triggered, this, [editPath, bit](bool on) {
+            editPath([bit, on](quantiloom::PathControls& c) {
+                const quantiloom::u32 kept =
+                    c.radianceTerms == 0 ? quantiloom::kRadianceTermAll : c.radianceTerms;
+                const quantiloom::u32 next = on ? (kept | bit) : (kept & ~bit);
+                // Nothing kept has no spelling (0 means every term), so the last
+                // term cannot be unticked.
+                if (next == 0) return;
+                c.radianceTerms = next == quantiloom::kRadianceTermAll ? 0u : next;
+            });
+        });
+    }
+
+    // The ticks are read from the renderer when the menu opens rather than
+    // pushed from every path that can change them.
+    connect(m_pathTracingMenu, &QMenu::aboutToShow, this, [this]() {
+        const quantiloom::PathControls controls = m_viewport->pathControls();
+        for (QAction* action : m_pathDepthGroup->actions()) {
+            action->setChecked(action->data().toInt() == static_cast<int>(controls.maxPathDepth));
+        }
+        for (QAction* action : m_skyEstimatorGroup->actions()) {
+            action->setChecked(action->data().toInt() == static_cast<int>(controls.skyEstimator));
+        }
+        m_skyVisibilityAction->setChecked(controls.skyVisibility);
+        m_skyPortalsAction->setChecked(controls.skyPortals);
+        const quantiloom::u32 kept =
+            controls.radianceTerms == 0 ? quantiloom::kRadianceTermAll : controls.radianceTerms;
+        for (QAction* action : m_radianceTermActions) {
+            action->setChecked((kept & action->data().toUInt()) != 0);
+        }
+        m_allTermsAction->setEnabled(controls.radianceTerms != 0);
+        // RGB has no term split and no traced estimator; the values are kept.
+        const bool split = m_viewport->spectralMode() != quantiloom::SpectralMode::RGB;
+        m_skyEstimatorMenu->setEnabled(split);
+        m_radianceTermsMenu->setEnabled(split);
+    });
 
     // Binding a measured spectrum is a menu verb like any other. The library
     // panel's two buttons are a shortcut to these, never the only route.
@@ -1274,7 +1377,7 @@ void MainWindow::syncSpectralModeUi(quantiloom::SpectralMode mode) {
     }
     m_spectralConfigPanel->setSpectralMode(mode);
     m_viewportFrame->setSpectralMode(mode);
-
+    m_renderSettingsPanel->setPathSplitAvailable(mode != quantiloom::SpectralMode::RGB);
 }
 
 void MainWindow::applyTargetSpp(uint32_t spp) {
@@ -1393,6 +1496,26 @@ void MainWindow::editPragueSky(const quantiloom::PragueSkyParams& params) {
     pushSettingCommand(CommandId::ModifyPragueSky, tr("Prague sky"),
                        m_viewport->pragueSky(), params,
                        [this](const quantiloom::PragueSkyParams& v) { applyPragueSky(v); });
+}
+
+void MainWindow::applyPathControls(const quantiloom::PathControls& controls) {
+    m_viewport->setPathControls(controls);
+    m_renderSettingsPanel->setPathControls(controls);
+    setSceneModified(true);
+    const QString terms = controls.radianceTerms == 0
+                              ? tr("all")
+                              : QString::fromStdString(
+                                    quantiloom::RadianceTermNames(controls.radianceTerms));
+    showStatusMessage(tr("Path tracing: max depth %1, %2 sky estimator, radiance terms: %3")
+                          .arg(controls.maxPathDepth)
+                          .arg(pathcontrolnames::skyEstimatorName(controls.skyEstimator))
+                          .arg(terms));
+}
+
+void MainWindow::requestPathControls(const quantiloom::PathControls& controls) {
+    pushSettingCommand(CommandId::ModifyPathControls, tr("Path tracing"),
+                       m_viewport->pathControls(), controls,
+                       [this](const quantiloom::PathControls& v) { applyPathControls(v); });
 }
 
 void MainWindow::applyEnvironmentMap(const QString& path, bool enabled) {
@@ -1643,6 +1766,8 @@ quantiloom::ThermalSolveParams MainWindow::currentThermalParams() const {
     params.checkpointStride_h = m_thermalCheckpointStrideH;
     params.forcingFile = m_thermalForcingFile.toStdString();
     params.sunCorrection = m_thermalSunCorrection;
+    params.sunOcclusion = m_thermalSunOcclusion;
+    params.skyOcclusion = m_thermalSkyOcclusion;
     params.dumpElementsFile = m_thermalDumpElements.toStdString();
     params.convectionModel = m_thermalConvectionModel;
     params.convectionWindA_W_m2K = m_thermalConvectionWindA;
@@ -1763,6 +1888,8 @@ void MainWindow::applyThermalParams(const quantiloom::ThermalSolveParams& incomi
     params.dumpElementsFile = m_thermalDumpElements.toStdString();
 
     m_thermalSunCorrection = params.sunCorrection;
+    m_thermalSunOcclusion = params.sunOcclusion;
+    m_thermalSkyOcclusion = params.skyOcclusion;
     m_thermalConvectionModel = params.convectionModel;
     m_thermalConvectionWindA = params.convectionWindA_W_m2K;
     m_thermalConvectionWindB = params.convectionWindB_W_s_m3K;
@@ -2896,6 +3023,8 @@ void MainWindow::setupDockWidgets() {
     // one export path, the same one File ▸ Export Image uses.
     connect(m_renderSettingsPanel, &RenderSettingsPanel::exportRequested,
             this, &MainWindow::onExportImage);
+    connect(m_renderSettingsPanel, &RenderSettingsPanel::pathControlsRequested,
+            this, &MainWindow::requestPathControls);
     connect(m_renderSettingsPanel, &RenderSettingsPanel::vertexColorModeRequested,
             this, &MainWindow::requestVertexColorMode);
     connect(m_renderSettingsPanel, &RenderSettingsPanel::resolutionRequested,
@@ -3868,6 +3997,45 @@ void MainWindow::retranslateUi() {
     m_autoExportAction->setToolTip(
         tr("Writes beside the open configuration, named after it and the sample count. "
            "Has no effect in Infinite mode, which has no target to reach."));
+
+    m_pathTracingMenu->setTitle(tr("&Path Tracing"));
+    m_pathDepthMenu->setTitle(tr("Max Path &Depth"));
+    m_pathDepthMenu->menuAction()->setToolTip(
+        tr("The most scattering events one camera ray carries. 0 shades the primary hit "
+           "with its local terms only."));
+    m_skyEstimatorMenu->setTitle(tr("Sky &Estimator"));
+    for (QAction* action : m_skyEstimatorGroup->actions()) {
+        if (static_cast<quantiloom::SkyEstimator>(action->data().toInt()) ==
+            quantiloom::kSkyEstimatorTraced) {
+            action->setText(tr("&Traced (plain path tracer)"));
+        } else {
+            action->setText(tr("&Residual (analytic sky + traced residual)"));
+        }
+    }
+    m_skyVisibilityAction->setText(tr("Sky &Visibility"));
+    m_skyVisibilityAction->setToolTip(
+        tr("Scale the sky's control variate by each triangle's measured sky visibility: "
+           "the same mean, less noise indoors"));
+    m_skyPortalsAction->setText(tr("Sky P&ortals (Interiors)"));
+    m_skyPortalsAction->setToolTip(
+        tr("Aim part of an indoor bounce through the scene's thin panes of glass: the same "
+           "mean, less noise in a room lit through windows, about 10-15% slower"));
+    m_radianceTermsMenu->setTitle(tr("Radiance &Terms"));
+    m_allTermsAction->setText(tr("&All Terms"));
+    for (QAction* action : m_radianceTermActions) {
+        switch (action->data().toUInt()) {
+        case quantiloom::kRadianceTermEmission: action->setText(tr("&Emission")); break;
+        case quantiloom::kRadianceTermSun: action->setText(tr("&Sun")); break;
+        case quantiloom::kRadianceTermSky: action->setText(tr("S&ky")); break;
+        case quantiloom::kRadianceTermIndirect: action->setText(tr("&Indirect")); break;
+        case quantiloom::kRadianceTermBackground: action->setText(tr("&Background")); break;
+        case quantiloom::kRadianceTermPath: action->setText(tr("&View Path")); break;
+        default: action->setText(tr("&Other")); break;
+        }
+    }
+    m_radianceTermsMenu->menuAction()->setToolTip(
+        tr("Which radiance terms the primary vertex keeps. Unticking some takes the render "
+           "apart and changes the image on purpose; RGB mode has no term split"));
 
     m_toolsMenu->setTitle(tr("&Tools"));
     m_spectralGenAction->setText(tr("Spectral Material &Generator"));
@@ -6048,6 +6216,8 @@ void MainWindow::applyConfig(const SceneConfig& config) {
     m_thermalCheckpointStrideH = config.thermalCheckpointStrideH;
     m_thermalForcingFile = config.thermalForcingFile;
     m_thermalSunCorrection = config.thermalSunCorrection;
+    m_thermalSunOcclusion = config.thermalSunOcclusion;
+    m_thermalSkyOcclusion = config.thermalSkyOcclusion;
     m_thermalDumpElements = config.thermalDumpElements;
     m_thermalConvectionModel = thermalnames::convectionModelFromName(config.thermalConvectionModel);
     m_thermalConvectionWindA = config.thermalConvectionWindA;
@@ -6153,6 +6323,10 @@ void MainWindow::syncPanelsFromRenderer() {
     { const QSignalBlocker blocker(m_orthographicAction);
       m_orthographicAction->setChecked(m_viewport->cameraIsOrthographic()); }
     m_renderSettingsPanel->setTargetSPP(m_viewport->targetSPP());
+    // The SDK's resolved path controls are authoritative; the panel and the
+    // menu (which reads the renderer when it opens) follow them, and the next
+    // save writes them.
+    m_renderSettingsPanel->setPathControls(m_viewport->pathControls());
     for (auto* action : m_qualityGroup->actions())
         action->setChecked(action->data().toUInt() == m_viewport->targetSPP());
     m_spectralConfigPanel->setWavelength(m_viewport->wavelength());
@@ -6396,6 +6570,7 @@ void MainWindow::collectCurrentConfig(SceneConfig& config) {
     // written is the exporter's call: a document that never named either does
     // not acquire it on save.
     config.ground = m_viewport->ground();
+    config.pathControls = m_viewport->pathControls();
     config.skyDistribution = skynames::skyDistributionName(m_viewport->skyDistribution());
     config.skyTurbidity = m_viewport->skyTurbidity();
     config.pragueSky = m_viewport->pragueSky();
@@ -6440,6 +6615,8 @@ void MainWindow::collectCurrentConfig(SceneConfig& config) {
     config.thermalCheckpointStrideH = m_thermalCheckpointStrideH;
     config.thermalForcingFile = m_thermalForcingFile;
     config.thermalSunCorrection = m_thermalSunCorrection;
+    config.thermalSunOcclusion = m_thermalSunOcclusion;
+    config.thermalSkyOcclusion = m_thermalSkyOcclusion;
     config.thermalDumpElements = m_thermalDumpElements;
     config.thermalConvectionModel = thermalnames::convectionModelName(m_thermalConvectionModel);
     config.thermalConvectionWindA = m_thermalConvectionWindA;

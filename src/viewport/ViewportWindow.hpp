@@ -23,6 +23,7 @@
 #include <renderer/Pick.hpp>
 #include <renderer/PixelReading.hpp>
 #include <renderer/DisplayControl.hpp>
+#include <renderer/PathControls.hpp>
 #include <renderer/ThermalControl.hpp>
 #include <renderer/TimelineControl.hpp>
 
@@ -186,6 +187,8 @@ public:
     /// The Prague sky model's dataset and inputs, read while the distribution
     /// is SkyDistribution::Prague (see the SDK's renderer/SkyDistribution.hpp).
     void setPragueSky(const quantiloom::PragueSkyParams& params);
+    /// The five [renderer] path-estimation keys; restarts the accumulation.
+    void setPathControls(const quantiloom::PathControls& controls);
 
     /**
      * @brief Update material at specified index
@@ -294,6 +297,7 @@ public:
     quantiloom::SkyDistribution skyDistribution() const;
     float skyTurbidity() const;
     quantiloom::PragueSkyParams pragueSky() const;
+    quantiloom::PathControls pathControls() const;
     quantiloom::SpectralMode spectralMode() const;
     float wavelength() const;
     quantiloom::AtmosphereNNConfig atmosphericConfig() const;

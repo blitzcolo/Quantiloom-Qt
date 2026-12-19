@@ -2981,6 +2981,98 @@ Remove it from the recent files?</source>
         <source>Draw the sun over the sky as a viewing aid. It is never part of the render: exports, pixel readings and the comparison never contain it.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Path tracing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Path tracing: max depth %1, %2 sky estimator, radiance terms: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Path Tracing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max Path &amp;Depth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The most scattering events one camera ray carries. 0 shades the primary hit with its local terms only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky &amp;Estimator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Traced (plain path tracer)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Residual (analytic sky + traced residual)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky &amp;Visibility</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale the sky&apos;s control variate by each triangle&apos;s measured sky visibility: the same mean, less noise indoors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky P&amp;ortals (Interiors)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim part of an indoor bounce through the scene&apos;s thin panes of glass: the same mean, less noise in a room lit through windows, about 10-15% slower</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radiance &amp;Terms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;All Terms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Emission</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Sun</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S&amp;ky</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Indirect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Background</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;View Path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Which radiance terms the primary vertex keeps. Unticking some takes the render apart and changes the image on purpose; RGB mode has no term split</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MaterialEditorPanel</name>
@@ -3831,6 +3923,86 @@ Pick a node or a material in the scene tree.</source>
     </message>
     <message>
         <source>%1 x %2  -  zoom %3%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Path tracing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max path depth:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The most scattering events one camera ray carries, 0 to 8. 0 shades the primary hit with its local terms only; what lies past the cut is the analytic sky, not black. Changes the image on purpose.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky estimator:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Residual (analytic sky + traced residual)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Traced (plain path tracer)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How a vertex owes the sky it reflects. Residual: an analytic sky term plus a traced occlusion residual. Traced: no analytic term, the bounce ray carries all of it, as in a plain path tracer. Changes the image on purpose. RGB mode has no traced estimator and keeps Residual.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky visibility</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scales the sky&apos;s control variate by each triangle&apos;s measured sky visibility. The same mean with less noise indoors; it moves noise, not the image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky portals (interiors)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aims part of an indoor diffuse bounce through the scene&apos;s thin panes of glass. Helps rooms lit through windows and costs about 10-15% in time; it moves noise, not the mean.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radiance terms:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Which radiance terms the primary vertex keeps. All checked is the normal image; unchecking some takes the render apart and changes the image on purpose. RGB mode has no term split and always renders all of them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emission</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sun</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Indirect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5799,6 +5971,26 @@ Coverage — %3</source>
         <source>CSV files (*.csv);;All files (*)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sun shadows from the scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On: the scene&apos;s own geometry shades the sun, so a surface behind a wall stays cool. Off: every element&apos;s sun visibility is its facing alone, as in an open field, and the shadow-edge correction is unavailable because it would restore the shadows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sky and neighbour occlusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On: each element&apos;s sky fraction and its radiative exchange with neighbouring surfaces are measured from the scene. Off: no exchange with neighbours, and every sky fraction is 1 -- an open facet under the whole sky.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unavailable while sun shadows from the scene are off: the correction would restore them.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TimelinePanel</name>
@@ -6015,6 +6207,10 @@ Right-drag orbits the camera, middle-drag pans, the wheel zooms; G/R/T switch tr
     </message>
     <message>
         <source>Switching spectral mode…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Applying path controls…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
