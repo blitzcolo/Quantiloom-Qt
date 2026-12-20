@@ -64,8 +64,23 @@ up = [0.0, 1.0, 0.0]
 fov_y = 38.0
 
 [lighting]
-# ~45 deg up, behind the camera and to port: the aircraft lit, the sea dark.
-sun_direction = [-0.6725, -0.3090, -0.6725]   # 18 deg below the horizon (unit vector; day azimuth)
+# MOONLIGHT. The renderer has no moon: the "sun" below is the quarter Moon, 30
+# deg up on the camera's left, side-lighting the fuselage and the cloud tops.
+# lighting.render_solar_scale dims every solar term the render reads (beam,
+# sky, path radiance) by the lunar-to-solar irradiance ratio; the thermal
+# balance is not scaled, so the surfaces keep their night state.
+# Ratio: Krisciunas & Schaefer (1991), PASP 103, 1033 -- the Moon's V
+# brightness at phase angle 90 deg against the Sun's (V = -26.74), at mean
+# distance: 2.2648e-7 (scripts/gen_real_scene_luts.py --moon). That is 0.029
+# lx at normal incidence outside the atmosphere, ~0.010 lx on the ground with
+# the Moon 30 deg up -- about 1/19 of the low-light variant's full Moon. The
+# ROLO lunar model (Kieffer & Stone 2005) gives 1.4% more for this photopic
+# ratio.
+sun_direction = [0.4843, 0.5000, -0.7180]
+render_solar_scale = 2.2648e-7
+# TODO(R1): moonlight is redder than sunlight. When the renderer takes a
+# spectral solar scale, multiply in the lunar colour (photopic mean 1):
+# render_solar_scale_spectrum = "../luts/lunar_rolo_reflectance_factor.csv"   # column 3
 # ASTM G-173 continued past its 4000 nm end by a 5778 K Planck tail to 15 um
 # (scripts/gen_real_scene_luts.py solar), so MWIR/LWIR camera channels have a
 # sun to read. The tail is a modelling assumption, not measured IR sunlight.
@@ -86,7 +101,8 @@ t_ground_K = 288.15
 OpenOcean = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
 
 # ----------------------------------------------------------------------------
-# Night: sun 18 deg below the horizon; navigation lights on (ICAO Annex 8:
+# Night: a quarter Moon 30 deg up ([lighting]); the sun is 18 deg below the
+# horizon (astronomical night); navigation lights on (ICAO Annex 8:
 # red port, green starboard, white tail, red anti-collision beacons). Their
 # spectra are not bound -- aviation LEDs are narrow-band and no measured
 # curve ships here -- so their colours are RGB emissives: a preview. Levels

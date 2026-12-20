@@ -1,0 +1,42 @@
+# Quantiloom-Qt - spectral shape of the lunar-to-solar irradiance ratio
+# Written by scripts/gen_real_scene_luts.py moon -- edit that, not this.
+# ROLO model 311g (Kieffer & Stone 2005, AJ 129, 2887), disk-equivalent
+# reflectance at the 32 ROLO band centres, observer libration 0, Phi = +g,
+# divided by its photopic mean under the G-173 extraterrestrial sun, so
+# lighting.render_solar_scale (Krisciunas & Schaefer 1991) x this factor
+# is the spectral ratio. Flat below 350 nm and above 2383.6 nm.
+# Columns: wavelength_nm, full_g3 (KS91 ratio 2.3163e-06, ROLO photopic ratio 2.5088e-06), quarter_g90 (KS91 ratio 2.2648e-07, ROLO photopic ratio 2.2973e-07)
+300.0,0.614629,0.507584
+350.0,0.614629,0.507584
+355.1,0.587654,0.487728
+405.0,0.810928,0.716359
+412.3,0.814179,0.719873
+414.4,0.757673,0.672696
+441.6,0.811931,0.746239
+465.8,0.822051,0.774586
+475.0,0.866524,0.824682
+486.9,0.886407,0.849654
+544.0,0.965161,0.956212
+549.1,1.002991,0.996957
+553.8,0.979648,0.970917
+665.1,1.213366,1.285160
+693.1,1.182275,1.273694
+703.6,1.174061,1.270382
+745.3,1.225481,1.347820
+763.7,1.233509,1.382468
+774.8,1.295621,1.448783
+865.3,1.357314,1.550840
+872.6,1.324471,1.521811
+882.0,1.357226,1.559158
+928.4,1.341462,1.571948
+939.3,1.264899,1.487287
+942.1,1.350767,1.476893
+1059.5,1.512905,1.763522
+1243.2,1.594400,1.943802
+1538.7,1.865336,2.403956
+1633.6,1.887230,2.487446
+1981.5,2.014424,2.833354
+2126.3,2.018567,2.781544
+2250.9,2.558221,3.799222
+2383.6,2.438555,3.680482
+15000.0,2.438555,3.680482
