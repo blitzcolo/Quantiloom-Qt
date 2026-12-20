@@ -85,7 +85,7 @@ fov_y = 42.0
 
 [lighting]
 # ~54 deg up, from the south-south-east.
-sun_direction = [0.30, -0.31, 0.50]   # 18 deg below the horizon
+sun_direction = [0.4893, -0.3090, 0.8155]   # 18 deg below the horizon (unit vector; day azimuth)
 solar_lut = "../luts/astmg173.csv"
 solar_lut_columns = [4, 3]
 solar_lut_diffuse_is_global = true

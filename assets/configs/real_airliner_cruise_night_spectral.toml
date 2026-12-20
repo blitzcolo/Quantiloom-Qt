@@ -65,7 +65,7 @@ fov_y = 38.0
 
 [lighting]
 # ~45 deg up, behind the camera and to port: the aircraft lit, the sea dark.
-sun_direction = [-0.50, -0.31, -0.50]   # 18 deg below the horizon
+sun_direction = [-0.6725, -0.3090, -0.6725]   # 18 deg below the horizon (unit vector; day azimuth)
 solar_lut = "../luts/astmg173.csv"
 solar_lut_columns = [4, 3]
 solar_lut_diffuse_is_global = true
