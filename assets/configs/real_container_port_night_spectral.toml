@@ -103,9 +103,17 @@ Puddle_Water = "../../../Quantiloom-dev/assets/refractiveindex/database/data/mai
 [material_overrides."Floodlight_LED"]
 ir_temperature_k = 333.0   # lamp on: high-mast LED floodlight on: heat sink ~60 C
 emissive = [0.97, 0.97, 0.97]
-emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
-emissive_curve_column = 5
-emissive_scale = "match_luminance"
+# Absolute radiance (W/m2/sr/nm) of the same CIE LED shape at the luminance
+# above (scripts/gen_real_scene_luts.py lamps), so the binding is valid in every
+# band: the curve ends at 780 nm and emits nothing in MWIR/LWIR.
+emissive_curve = "../luts/real_scene_lamps_absolute_1nm.csv"
+emissive_curve_column = 2   # LED-B4 at Y = 0.97
+emissive_scale = "absolute"
+
+# The floodlight's die-cast housing is its heat sink: an LED head of this size
+# dissipates a few hundred watts through it, ~25-30 K over the night air.
+[material_overrides."Floodlight_Housing"]
+ir_temperature_k = 320.0   # lamp on: finned housing / heat sink
 
 # ============================================================================
 # Measured / composite spectra (scripts/real-spectra/mapping.py)

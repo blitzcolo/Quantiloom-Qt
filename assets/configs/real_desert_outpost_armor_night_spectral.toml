@@ -27,11 +27,8 @@
 # running gear 309 K, hull 302 K, net 287 K / 312 K over the deck,
 # ground 290 K.
 #
-# For LWIR/MWIR set mode and band, and give the two LED lamps
-# emissive_scale = "absolute" (match_luminance is refused outside the
-# visible; their curves end at 780 nm, so they then emit nothing there):
-#   material_overrides."Outpost_Lamp_Lens".emissive_scale="absolute"
-#   material_overrides."Window_Interior_Light".emissive_scale="absolute"
+# The LED lamps are bound as absolute spectral radiance, valid in every band
+# (they emit nothing past 780 nm; their heat is their ir_temperature_k).
 # ============================================================================
 [renderer]
 resolution = [1600, 900]
@@ -115,16 +112,19 @@ t_ground_K = 291.15
 [material_overrides."Outpost_Lamp_Lens"]
 ir_temperature_k = 328.0   # lamp on: LED bulkhead / floodlight on: housing and lens ~55 C
 emissive = [0.15, 0.15, 0.15]
-emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
-emissive_curve_column = 4
-emissive_scale = "match_luminance"
+# Absolute radiance (W/m2/sr/nm) of the same CIE LED shape at the luminance
+# above (scripts/gen_real_scene_luts.py lamps), so the binding is valid in every
+# band: the curve ends at 780 nm and emits nothing in MWIR/LWIR.
+emissive_curve = "../luts/real_scene_lamps_absolute_1nm.csv"
+emissive_curve_column = 3   # LED-B3 at Y = 0.15
+emissive_scale = "absolute"
 
 [material_overrides."Window_Interior_Light"]
 ir_temperature_k = 300.0   # lamp on: the lit room behind the panes (glass is opaque in LWIR)
 emissive = [0.0004, 0.0004, 0.0004]
-emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
-emissive_curve_column = 3
-emissive_scale = "match_luminance"
+emissive_curve = "../luts/real_scene_lamps_absolute_1nm.csv"
+emissive_curve_column = 4   # LED-B2 at Y = 4e-4 (absolute, as above)
+emissive_scale = "absolute"
 
 [refractive_index]
 Heli_Canopy_Glass = "../../../Quantiloom-dev/assets/refractiveindex/database/data/glass/misc/Pilkington-Optiwhite/nk/Treharne.yml"

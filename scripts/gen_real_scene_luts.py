@@ -24,6 +24,11 @@ solar -- assets/luts/astmg173_planck15um.csv
     with no gas absorption of its own. In the thermal bands the sun is a
     small term beside the scene's own emission; the tail exists so that the
     term is defined, not to make it accurate.
+
+lamps -- assets/luts/real_scene_lamps_absolute_1nm.csv
+    The scenes' night LED lamps (CIE LED-B2/B3/B4 shapes) as absolute spectral
+    radiance, at the luminance their match_luminance bindings asked for, so
+    the same binding is valid in every band. See lamps_table().
 """
 
 import argparse
@@ -75,10 +80,95 @@ def solar_table():
     return buffer.getvalue()
 
 
+# --- lamps: the scenes' LED lamps as absolute spectral radiance -------------
+#
+# The night lamps were bound as emissive_curve = CIE LED-Bx with
+# emissive_scale = "match_luminance", which takes the curve's shape and the
+# material's emissive triple's luminance as its level. Outside the visible
+# luminance is undefined and the renderer refuses that scale, so an MWIR or
+# LWIR capture of a night scene failed. "absolute" works in every band, but
+# reads the curve as W m^-2 sr^-1 nm^-1 -- so the curves here are the same CIE
+# shapes scaled to the luminance the scenes already asked for:
+#
+#     L(w) = S(w) * Y * I_ybar / integral(S ybar dw)
+#
+# Y is the rendered luminance the old emissive triple gave (Y = 1 is
+# 683 * I_ybar = 7.30e4 cd/m^2), I_ybar = integral(ybar dw) over the CIE 1931
+# table (the renderer's CieLuminanceIntegral), S the CIE 015:2018 LED table
+# (common/spectra/CIE_illum_LEDs_1nm.csv, 380-780 nm). Trapezoids on the 1 nm
+# grid. The curves end at 780 nm, so in MWIR/LWIR they emit nothing, as the
+# real LEDs do; the lamps' heat there is their ir_temperature_k.
+
+LED_TABLE = _path("assets", "models", "realistic", "common", "spectra", "CIE_illum_LEDs_1nm.csv")
+CIE_TABLE = _path("assets", "luts", "CIE_xyz_1931_2deg.csv")
+LAMPS_OUTPUT = "real_scene_lamps_absolute_1nm.csv"
+# (output column label, CIE LED table column (1-based, 1 = wavelength), Y, where)
+LAMPS = [
+    ("port_floodlight_LED-B4", 5, 0.97,
+     "real_container_port_*: Floodlight_LED, ~60 000 lm head, L_v ~ 7.1e4 cd/m^2"),
+    ("outpost_lamp_LED-B3", 4, 0.15,
+     "real_desert_outpost_armor_*: Outpost_Lamp_Lens, ~3000 lm bulkhead, L_v ~ 1.1e4 cd/m^2"),
+    ("outpost_window_LED-B2", 3, 4.0e-4,
+     "real_desert_outpost_armor_*: Window_Interior_Light, lit window ~ 30 cd/m^2"),
+    ("airliner_logo_LED-B2", 3, 1.2,
+     "real_airliner_cruise_*: Logo_Light, fin floods, L_v ~ 8.8e4 cd/m^2"),
+]
+
+
+def _read_numeric_csv(path):
+    rows = []
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        for row in csv.reader(handle):
+            if not row or row[0].lstrip().startswith("#"):
+                continue
+            try:
+                rows.append([float(v) for v in row])
+            except ValueError:
+                continue  # a header line
+    return rows
+
+
+def _trapezoid(xs, ys):
+    return sum((x1 - x0) * (y0 + y1) / 2.0 for x0, x1, y0, y1 in zip(xs, xs[1:], ys, ys[1:]))
+
+
+def cie_ybar():
+    """{wavelength_nm: ybar} on the CIE 1931 2 deg table's 1 nm grid."""
+    return {round(r[0]): r[2] for r in _read_numeric_csv(CIE_TABLE)}
+
+
+def lamps_table():
+    ybar = cie_ybar()
+    lam_all = sorted(ybar)
+    i_ybar = _trapezoid(lam_all, [ybar[w] for w in lam_all])
+    led = _read_numeric_csv(LED_TABLE)
+    wl = [r[0] for r in led]
+    columns = []
+    lines = [
+        "# Quantiloom-Qt - the real_* scenes' LED lamps as absolute spectral radiance",
+        "# Written by scripts/gen_real_scene_luts.py lamps -- edit that, not this.",
+        "# Units: W m^-2 sr^-1 nm^-1 (use with emissive_scale = \"absolute\").",
+        "# Shapes: CIE 015:2018 table 12.1 LED illuminants (CIE_illum_LEDs_1nm.csv),",
+        "# scaled so integral(L ybar) = Y * %.4f (CIE 1931 2 deg); L_v = 683 * that." % i_ybar,
+        "# Columns: wavelength_nm, then",
+    ]
+    for k, (label, col, y, where) in enumerate(LAMPS):
+        s = [r[col - 1] for r in led]
+        integral = _trapezoid(wl, [v * ybar[round(w)] for v, w in zip(s, wl)])
+        scale = y * i_ybar / integral
+        columns.append([v * scale for v in s])
+        lines.append("#   col %d %s: Y = %g (L_v = %.4g cd/m^2), scale %.6g; %s"
+                     % (k + 2, label, y, 683.0 * y * i_ybar, scale, where))
+    for i, w in enumerate(wl):
+        lines.append("%g," % w + ",".join("%.6e" % c[i] for c in columns))
+    return "\n".join(lines) + "\n"
+
+
 # --- driver -----------------------------------------------------------------
 
 TABLES = {
     "solar": (SOLAR_OUTPUT, solar_table),
+    "lamps": (LAMPS_OUTPUT, lamps_table),
 }
 
 

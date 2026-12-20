@@ -119,9 +119,12 @@ emissive = [0.018, 0.018, 0.018]
 [material_overrides."Logo_Light"]
 ir_temperature_k = 255.0   # lamp on: logo floods on, housings in the fin
 emissive = [1.2, 1.2, 1.2]
-emissive_curve = "../models/realistic/common/spectra/CIE_illum_LEDs_1nm.csv"
-emissive_curve_column = 3
-emissive_scale = "match_luminance"
+# Absolute radiance (W/m2/sr/nm) of the same CIE LED shape at the luminance
+# above (scripts/gen_real_scene_luts.py lamps), so the binding is valid in every
+# band: the curve ends at 780 nm and emits nothing in MWIR/LWIR.
+emissive_curve = "../luts/real_scene_lamps_absolute_1nm.csv"
+emissive_curve_column = 5   # LED-B2 at Y = 1.2
+emissive_scale = "absolute"
 
 # ----------------------------------------------------------------------------
 # The cloud deck: water droplets, their optics by Mie from liquid water's n,k
