@@ -77,9 +77,14 @@ fov_y = 38.0
 # for this photopic ratio.
 sun_direction = [-0.4056, 0.8192, -0.4056]
 render_solar_scale = 2.3163e-6
-# TODO(R1): moonlight is redder than sunlight. When the renderer takes a
-# spectral solar scale, multiply in the lunar colour (photopic mean 1):
-# render_solar_scale_spectrum = "../luts/lunar_rolo_reflectance_factor.csv"   # column 2
+# Moonlight is redder than sunlight: the lunar colour (ROLO, Kieffer & Stone
+# 2005; the full Moon, phase angle 3 deg) multiplies the scale above wavelength
+# by wavelength. Column 2 of the table is this Moon (2 full, 3 quarter).
+# The table is divided by its photopic mean under the G-173 extraterrestrial
+# sun (1.0000; 1.002 under the G-173 global spectrum), so it changes the
+# colour and not the luminous level: render_solar_scale stays the KS91 ratio.
+render_solar_scale_spectrum = "../luts/lunar_rolo_reflectance_factor.csv"
+render_solar_scale_spectrum_column = 2
 # ASTM G-173 continued past its 4000 nm end by a 5778 K Planck tail to 15 um
 # (scripts/gen_real_scene_luts.py solar), so MWIR/LWIR camera channels have a
 # sun to read. The tail is a modelling assumption, not measured IR sunlight.
