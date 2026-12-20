@@ -42,12 +42,25 @@ basis_file = "../../../Quantiloom-dev/assets/spectral/quantiloom_basis_v3_realsc
 materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_realscenes.json"
 
 [scene]
-gltf = "../models/realistic/airliner_cruise/airliner_cruise.gltf"
 world_units_to_meters = 1.0
 vertex_colors = "on"            # in-service grime, belly and APU soot (build.py stage "wear")
 default_temperature_k = 243.0     # skin: recovery temperature at Mach 0.78, ISA 10.7 km (see below)
 
+# The aircraft is a [[models]] entry moved down by its own glTF altitude
+# (the root node Airliner_FL350 sits at y = 10 668 m, and a flattened glTF keeps
+# no transform-only node for [[nodes]] to address), and the atmosphere is told
+# the true height ([atmosphere] altitude_offset_m): float32 world coordinates at
+# 10.7 km have a ~1 mm ULP, ~0.01 px at 50-80 m, which failed the datasets'
+# 0.001 px reprojection self-check. The sea, both volumes and the camera move
+# down by 10 668 m with it; the cloud's lapse rate still counts from the sea.
+# Node names carry the model's prefix: "airliner/Fuselage".
 [[models]]
+file = "../models/realistic/airliner_cruise/airliner_cruise.gltf"
+name = "airliner"
+translation = [0.0, -10668.0, 0.0]
+
+[[models]]
+translation = [0.0, -10668.0, 0.0]   # the sea, moved down with the scene (see the airliner [[models]])
 file = "../models/realistic/airliner_cruise/open_ocean.gltf"
 name = "ocean"
 
@@ -58,8 +71,8 @@ name = "ocean"
 # (it is 40 km across). (A view into the sun's glint,
 # sun_direction = [0.79, 0.50, 0.355], shows how much of the signal from
 # 10 km is path radiance looking towards the sun.)
-position = [-42.0, 10700.0, -30.0]
-look_at = [8.0, 10650.0, 4.0]
+position = [-42.0, 32.0, -30.0]
+look_at = [8.0, -18.0, 4.0]
 up = [0.0, 1.0, 0.0]
 fov_y = 38.0
 
@@ -97,6 +110,7 @@ enabled = false                 # the sea mesh is flat to 2000 km: from 10.7 km 
                                 # last 0.3 deg under the horizon line is past its edge
 
 [atmosphere]
+altitude_offset_m = 10668.0       # world y = 0 is FL350; the atmosphere sees the true height
 enabled = true
 preset = "clear"
 t_ground_K = 288.15
@@ -181,8 +195,10 @@ ir_temperature_k = 245.0
 # 288 K at 6.5 K/km, ~277 K in the layer.
 # ----------------------------------------------------------------------------
 [[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
 name = "cloud_deck"
 kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
 file = "../models/realistic/airliner_cruise/cloud_deck.vdb"
 
 # ----------------------------------------------------------------------------
@@ -203,6 +219,7 @@ file = "../models/realistic/airliner_cruise/cloud_deck.vdb"
 # the visible.
 # ----------------------------------------------------------------------------
 [[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
 name = "exhaust_plumes"
 kind = "gas"
 file = "../models/realistic/airliner_cruise/airliner_plume.vdb"
