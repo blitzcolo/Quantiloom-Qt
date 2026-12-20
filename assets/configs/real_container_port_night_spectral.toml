@@ -41,7 +41,7 @@ materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_r
 gltf = "../models/realistic/container_port/container_port.gltf"
 world_units_to_meters = 1.0
 vertex_colors = "on"
-default_temperature_k = 295.0
+default_temperature_k = 292.0   # night air; every opaque surface is solved or stated below
 
 [[models]]
 file = "../models/realistic/container_port/container_port_props.gltf"
@@ -83,8 +83,8 @@ albedo = 0.18
 [atmosphere]
 enabled = true
 preset = "clear"
-rh = 0.7
-t_ground_K = 295.15
+rh = 0.74                       # the forcing's air at 23 h (thermal below)
+t_ground_K = 292.0
 
 [refractive_index]
 HarbourWater = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
@@ -114,6 +114,153 @@ emissive_scale = "absolute"
 # dissipates a few hundred watts through it, ~25-30 K over the night air.
 [material_overrides."Floodlight_Housing"]
 ir_temperature_k = 320.0   # lamp on: finned housing / heat sink
+
+# ============================================================================
+# Temperatures: SOLVED by the surface energy balance (Quantiloom.md sec. 8)
+# ============================================================================
+# Forcing: assets/forcing/real_container_port_day.csv, written by
+# scripts/gen_real_forcing.py (which reuses gen_env_forcing.py): an ASSUMED
+# early-summer maritime day at latitude 38.6 deg (declination 20 deg) whose sun
+# path passes through the day config's sun_direction at 16.7 h; air 290-298 K,
+# rh 62-78 %. With the NN atmosphere the solver takes the sun (direct, diffuse)
+# and the sky temperature from the networks, row by row, not from the file.
+# Solved from 0 h, every element starting at 294 K (the day's mean air
+# temperature), in 120 s steps, to 23 h -- the night state the low-light and night
+# variants share. The moon (or the sun below the horizon) in
+# [lighting] is the render's only; the balance follows the forcing's sun.
+# element_size_m = 1 solves the triangles of one instance, material and facing
+# within a 1 m cell as one element; per triangle the view-factor precompute of
+# this yard (about 2 M triangles) does not fit (clustered: ~3 min).
+[thermal]
+enabled = true
+time_h = 23.0
+start_time_h = 0.0
+timestep_s = 120.0
+layers = 8
+initial = "uniform"
+initial_temperature_k = 294.0
+forcing_file = "../forcing/real_container_port_day.csv"
+checkpoint_stride_h = 4.0
+exchange_rays = 128
+exchange_top_k = 16
+element_size_m = 1.0
+
+# Every opaque surface is solved: naming a conductivity opts a material in.
+# Shortwave absorptivity and the solver's long-wave emissivity are NOT written
+# here: the renderer derives both from each material's bound spectrum, so they
+# agree with what the cameras see. Back faces are adiabatic unless stated
+# (hollow members, the box of a container, a slab on its sub-base).
+# h = 13.3 W/m2K everywhere: McAdams' wind correlation h = 5.7 + 3.8 u at an
+# assumed u = 2 m/s (McAdams 1954, as used by Duffie & Beckman, Solar
+# Engineering of Thermal Processes).
+# Sources of k [W/m K], rho [kg/m3], cp [J/kg K]:
+#   [I] Incropera, DeWitt, Bergman & Lavine, Fundamentals of Heat and Mass
+#       Transfer (6th ed. 2007), Table A.1: plain carbon steel 60.5 / 7854 /
+#       434, aluminium alloy 2024-T6 177 / 2770 / 875; Table A.3: concrete
+#       (stone mix) 1.4 / 2300 / 880, glass (plate) 1.4 / 2500 / 750,
+#       vulcanised rubber (soft) 0.13 / 1100 / 2010, softwoods (fir, pine)
+#       0.12 / 510 / 1380.
+#   [P] Not in [I]; typical polymer values, stated as such: rigid PVC 0.19 /
+#       1380 / 1000, HDPE 0.45 / 950 / 1900.
+# Thicknesses are engineering assumptions, given per group below.
+#
+# Water is NOT solved: a harbour basin is a reservoir mixed by tide and wind,
+# which a 1-D column over an adiabatic floor cannot represent. Its temperature
+# is stated: sea surface 292 K (19 C), a plausible early-summer value for a
+# 38-39 deg N coast under 290-298 K air, held day and night -- the diurnal
+# warming of the sea surface under a breeze is a few tenths of a kelvin
+# (Kawai & Wada 2007, J. Oceanogr. 63, 721). The bed under it takes the same.
+# The puddles are a film of water on the apron: 291 K, a little under the 292 K
+# night air (evaporation) -- an assumption.
+[material_overrides]
+"HarbourWater" = { ir_temperature_k = 292.0 }
+"HarbourWater_Far" = { ir_temperature_k = 292.0 }
+"Harbour_Bed_Silt" = { ir_temperature_k = 292.0 }
+"Puddle_Water" = { ir_temperature_k = 291.0 }
+# concrete pavement and quay wall, 0.30 m heavy-duty slab, insulated below [I]; markings, stains, sealant and tyre/rust decals lie on it and take the slab
+"Apron_Concrete" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Lane_Concrete" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Concrete_Relaid" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Joint_Sealant" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Oil_Stain_0" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Oil_Stain_1" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Oil_Stain_2" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Oil_Stain_3" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Paint_Yellow" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Apron_Paint_White" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Decal_Tyre_Arc" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Decal_Rust_Bleed" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Quay_Edge_Paint_YellowBlack" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+"Quay_Wall_Concrete" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+# jersey barriers: solid concrete, heated from both sides, so 0.20 m to the mid-plane [I]
+"concrete_road_barrier" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.2, convection_h_w_m2k = 13.3 }
+"concrete_road_barrier_02" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.2, convection_h_w_m2k = 13.3 }
+# ISO containers: ~2 mm corrugated steel panels; the inner face sees the box's still air and is taken as adiabatic [I]
+"Container_Paint_blue" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Paint_green" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Paint_grey" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Paint_orange" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Paint_red" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Paint_white" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Door_Marking_blue" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Door_Marking_green" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Door_Marking_grey" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Door_Marking_orange" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Door_Marking_red" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+"Container_Door_Marking_white" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.002, convection_h_w_m2k = 13.3 }
+# cast corner fittings and hydrants, ~20 mm steel/iron [I]
+"Container_Fittings_Steel" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.02, convection_h_w_m2k = 13.3 }
+"fire_hydrant" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.02, convection_h_w_m2k = 13.3 }
+"fire_hydrant_aged" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.02, convection_h_w_m2k = 13.3 }
+# crane box girders and machinery house, ship plating, lashing bars: 12 mm steel, hollow behind [I]
+"Crane_Paint_Blue" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Crane_Paint_White" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Crane_Paint_Red" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Crane_Machinery_Grey" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Ship_Hull_Paint_Navy" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Ship_Antifouling_Red" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Ship_Superstructure_White" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Ship_Deck_Green" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Ship_Funnel_Black" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+"Lashing_Steel_Galv" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.012, convection_h_w_m2k = 13.3 }
+# tubes and light steelwork (handrails, fence posts, gas bottle, hand truck, twistlock bins): 3 mm [I]
+"Crane_Handrail_Yellow" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+"modular_chainlink_fence_posts" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+"propane_tank" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+"hand_truck" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+"Twistlock_Bin_Yellow" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+# drums and electrical cabinets: 1.2 mm steel sheet, empty behind [I]
+"Barrel_01" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.0012, convection_h_w_m2k = 13.3 }
+"Barrel_02" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.0012, convection_h_w_m2k = 13.3 }
+"barrel_03" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.0012, convection_h_w_m2k = 13.3 }
+"utility_box_02" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.0012, convection_h_w_m2k = 13.3 }
+"power_box_01" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.0012, convection_h_w_m2k = 13.3 }
+# high-mast lighting pole: 6 mm galvanised tube [I]
+"Mast_Galvanized_Steel" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.006, convection_h_w_m2k = 13.3 }
+# walkway grating: 5 mm steel bars, modelled as one sheet (no back face to pair as a shell) [I]
+"Crane_Walkway_Grating" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.005, convection_h_w_m2k = 13.3 }
+# chain-link fence wire: 3 mm, modelled as one sheet (no back face to pair as a shell) [I]
+"modular_chainlink_fence_wire" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+# cast bollards: ~40 mm wall [I]
+"Bollard_Iron_Painted" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.04, convection_h_w_m2k = 13.3 }
+# crane rails: 0.15 m of steel on the concrete beam [I]
+"Crane_Rail_Steel" = { thermal_conductivity_w_mk = 60.5, density_kg_m3 = 7854, specific_heat_j_kgk = 434, thickness_m = 0.15, convection_h_w_m2k = 13.3 }
+# crane cab glazing and ship bridge windows: 10 mm glass over an occupied, conditioned room at 295 K [I]
+"Crane_Cab_Glass" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2500, specific_heat_j_kgk = 750, thickness_m = 0.01, convection_h_w_m2k = 13.3, interior_bc = "ambient", interior_temperature_k = 295.0 }
+"Ship_Bridge_Windows" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2500, specific_heat_j_kgk = 750, thickness_m = 0.01, convection_h_w_m2k = 13.3, interior_bc = "ambient", interior_temperature_k = 295.0 }
+# quay fenders: vulcanised rubber, 0.20 m to the core [I]
+"Fender_Rubber" = { thermal_conductivity_w_mk = 0.13, density_kg_m3 = 1100, specific_heat_j_kgk = 2010, thickness_m = 0.2, convection_h_w_m2k = 13.3 }
+# tyres and cone bases: ~20 mm vulcanised rubber [I]
+"old_tyre" = { thermal_conductivity_w_mk = 0.13, density_kg_m3 = 1100, specific_heat_j_kgk = 2010, thickness_m = 0.02, convection_h_w_m2k = 13.3 }
+"Cone_Base_Black" = { thermal_conductivity_w_mk = 0.13, density_kg_m3 = 1100, specific_heat_j_kgk = 2010, thickness_m = 0.02, convection_h_w_m2k = 13.3 }
+# traffic cones: 4 mm PVC shell [P]
+"Cone_PVC_Orange" = { thermal_conductivity_w_mk = 0.19, density_kg_m3 = 1380, specific_heat_j_kgk = 1000, thickness_m = 0.004, convection_h_w_m2k = 13.3 }
+"Cone_Reflective_Collar" = { thermal_conductivity_w_mk = 0.19, density_kg_m3 = 1380, specific_heat_j_kgk = 1000, thickness_m = 0.004, convection_h_w_m2k = 13.3 }
+# crates and IBC tanks: 3 mm HDPE, empty [P]
+"plastic_crate_01" = { thermal_conductivity_w_mk = 0.45, density_kg_m3 = 950, specific_heat_j_kgk = 1900, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+"industrial_pastic_container" = { thermal_conductivity_w_mk = 0.45, density_kg_m3 = 950, specific_heat_j_kgk = 1900, thickness_m = 0.003, convection_h_w_m2k = 13.3 }
+# pallets: 22 mm softwood boards [I]
+"Pallet_Timber" = { thermal_conductivity_w_mk = 0.12, density_kg_m3 = 510, specific_heat_j_kgk = 1380, thickness_m = 0.022, convection_h_w_m2k = 13.3 }
 
 # ============================================================================
 # Measured / composite spectra (scripts/real-spectra/mapping.py)
