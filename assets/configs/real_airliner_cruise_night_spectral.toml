@@ -14,7 +14,7 @@
 #
 # Below it, cloud_deck.vdb beside the glTF holds a broken stratocumulus layer
 # (1.15-2.0 km, 40 x 40 km centred 14 km ahead, 20 m voxels) as liquid water content and droplet
-# effective radius, rendered as the [[volumes]] entry at the end.
+# effective radius, rendered as the first [[volumes]] entry at the end.
 #
 # The sea (open_ocean.gltf) is flat at y = 0: from cruise the waves are far
 # below a pixel, and their slope statistics are the GGX roughness instead
@@ -172,7 +172,7 @@ emissive_scale = "absolute"
 #   Pylon aft fairing: no own material; it stays at the skin's 243 K.
 #   Sea: 288.15 K, the ISA sea-level temperature, day and night; the bed under
 #   the water takes the same.
-#   The exhaust plume (a gas volume) is not in this scene yet.
+#   The exhaust plumes are the gas volume after the cloud deck (build_plume.py).
 # ----------------------------------------------------------------------------
 [material_overrides."OpenOcean"]
 ir_temperature_k = 288.15
@@ -202,6 +202,30 @@ ir_temperature_k = 245.0
 name = "cloud_deck"
 kind = "cloud"
 file = "../models/realistic/airliner_cruise/cloud_deck.vdb"
+
+# ----------------------------------------------------------------------------
+# The exhaust plumes: both engines' core jets as one gas volume (kind = "gas",
+# needs SDK > 0.16.0: absorbs and emits, never scatters). airliner_plume.vdb
+# beside the glTF holds the CO2 and H2O the engines add to the air and the
+# gas temperature, written by build_plume.py there: an analytic co-flowing jet,
+# 580 K and 480 m/s at the core nozzle (a CFM56 at cruise, Garnier et al.
+# 1997), x_CO2 0.059 and x_H2O 0.057 from Jet-A's emission indices, a 7.9 m
+# potential core (Murakami & Papamoschou 2002), then Kaercher et al. 2015's
+# cruise dilution; every source in its docstring. Pressure: the ISA static
+# pressure at 10 668 m. The table is RADCAL's narrow-band model made to
+# reproduce the SNB transmissivity of one core diameter of this exhaust
+# (Quantiloom-dev assets/gas/README.md); the weak-line default would make the
+# bright core ~14% too bright at this pressure (Quantiloom-dev
+# docs/gas-volumes.md). In the infrared it reads ~345 K against a ~280 K
+# background in MWIR (3-5 um) and under 1 K above it in LWIR; it is clear in
+# the visible.
+# ----------------------------------------------------------------------------
+[[volumes]]
+name = "exhaust_plumes"
+kind = "gas"
+file = "../models/realistic/airliner_cruise/airliner_plume.vdb"
+pressure_pa = 23842.0
+gas_table = "assets/gas/radcal_co2_h2o_snb_cruise_core.csv"
 
 # ============================================================================
 # Measured / composite spectra (scripts/real-spectra/mapping.py)
