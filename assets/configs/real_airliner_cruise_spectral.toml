@@ -95,6 +95,11 @@ altitude_offset_m = 10668.0       # world y = 0 is FL350; the atmosphere sees th
 enabled = true
 preset = "clear"
 t_ground_K = 288.15
+# MODTRAN's own partial paths at FL350 for this weather (Quantiloom-dev
+# scripts/atmos/build_partial_path_table.py): the nets' slant stack is too clear
+# in MWIR (the 4.3 um CO2 band, saturated over the whole path) -- the airframe,
+# the cloud deck and the plume's air in front were 0.7-3 K warm without it.
+partial_path_table = "../../../Quantiloom-dev/assets/atmos_tables/airliner_fl350_clear"
 
 [refractive_index]
 OpenOcean = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
