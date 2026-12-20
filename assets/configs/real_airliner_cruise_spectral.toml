@@ -45,7 +45,7 @@ materials_json = "../../../Quantiloom-dev/assets/spectral/quantiloom_materials_r
 gltf = "../models/realistic/airliner_cruise/airliner_cruise.gltf"
 world_units_to_meters = 1.0
 vertex_colors = "on"            # in-service grime, belly and APU soot (build.py stage "wear")
-default_temperature_k = 225.0     # ISA at 10.7 km: 218.8 K; the skin runs warmer with ram rise
+default_temperature_k = 243.0     # skin: recovery temperature at Mach 0.78, ISA 10.7 km (see below)
 
 [[models]]
 file = "../models/realistic/airliner_cruise/open_ocean.gltf"
@@ -102,6 +102,56 @@ emissive = [0.0, 0.0, 0.0]
 
 [material_overrides."Logo_Light"]
 emissive = [0.0, 0.0, 0.0]
+
+# ----------------------------------------------------------------------------
+# Temperatures: STATED, not solved (there is no ground to anchor a balance, and
+# the solver has no ram-heating term). The same in every condition: cruise.
+#   Airframe skin: the adiabatic-wall (recovery) temperature at Mach 0.78 in
+#   the ISA at 10 668 m, T_inf = 288.15 - 6.5 x 10.668 = 218.8 K (ICAO Doc
+#   7488 / ISO 2533). T_r = T_inf (1 + r (gamma-1)/2 M^2) with gamma = 1.4 and
+#   the turbulent recovery factor r = Pr^(1/3) = 0.896 at Pr = 0.72 (e.g.
+#   White, Viscous Fluid Flow, 3rd ed. 2006): T_r = 242.7 K, taken as 243 K
+#   ([scene] default_temperature_k). Total temperature is 245.4 K. Solar
+#   heating by day and radiative cooling at night move a thin skin a few K
+#   from this and are not modelled.
+#   Engines (generic high-bypass turbofan at cruise): Rolls-Royce US 11,053,842
+#   B2 gives, at ISA cruise near 10.7 km and Mach 0.8-0.85, a first-turbine
+#   exit (core exhaust) temperature T50 = 612-630 K, a fan rotor entry
+#   temperature T120 ~ 250 K and a fan tip exit temperature T125 = 270-278 K.
+#   The glTF has ONE material for the core cowl (the core nozzle sleeve) and
+#   the exhaust plug (Exhaust_Nozzle_Inconel), ONE for the whole nacelle
+#   (Nacelle_Paint_White: outer cowl, bypass duct and fan nozzle lip), and the
+#   pylons share the airframe's white paint, so per-part values cannot be
+#   given here (that needs separate materials in airliner_cruise/build.py):
+#     Exhaust_Nozzle_Inconel 600 K -- the plug and the nozzle's inner wall are
+#       wetted by the ~610-630 K core stream and run a little under it; the
+#       sleeve's outer face, in the fan stream, would really be cooler.
+#     Nacelle_Paint_White 255 K -- between the outer cowl (recovery 243 K plus
+#       some core-compartment heat) and the ~270-278 K fan stream in the duct
+#       and at the fan nozzle.
+#     Fan_Blades_Titanium 250 K (T120); Spinner_Black 245 K (stagnation).
+#   Pylon aft fairing: no own material; it stays at the skin's 243 K.
+#   Sea: 288.15 K, the ISA sea-level temperature, day and night; the bed under
+#   the water takes the same.
+#   The exhaust plume (a gas volume) is not in this scene yet.
+# ----------------------------------------------------------------------------
+[material_overrides."OpenOcean"]
+ir_temperature_k = 288.15
+
+[material_overrides."Ocean_Deep_Bed"]
+ir_temperature_k = 288.15
+
+[material_overrides."Exhaust_Nozzle_Inconel"]
+ir_temperature_k = 600.0
+
+[material_overrides."Nacelle_Paint_White"]
+ir_temperature_k = 255.0
+
+[material_overrides."Fan_Blades_Titanium"]
+ir_temperature_k = 250.0
+
+[material_overrides."Spinner_Black"]
+ir_temperature_k = 245.0
 
 # ----------------------------------------------------------------------------
 # The cloud deck: water droplets, their optics by Mie from liquid water's n,k
