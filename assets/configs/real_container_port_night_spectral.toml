@@ -68,7 +68,10 @@ fov_y = 50.0
 [lighting]
 # Late afternoon, ~25 deg up, from the west-south-west.
 sun_direction = [-0.7011, -0.3090, 0.6427]   # 18 deg below the horizon (unit vector; day azimuth)
-solar_lut = "../luts/astmg173.csv"
+# ASTM G-173 continued past its 4000 nm end by a 5778 K Planck tail to 15 um
+# (scripts/gen_real_scene_luts.py solar), so MWIR/LWIR camera channels have a
+# sun to read. The tail is a modelling assumption, not measured IR sunlight.
+solar_lut = "../luts/astmg173_planck15um.csv"
 solar_lut_columns = [4, 3]
 solar_lut_diffuse_is_global = true
 

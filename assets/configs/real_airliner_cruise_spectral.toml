@@ -66,7 +66,10 @@ fov_y = 38.0
 [lighting]
 # ~45 deg up, behind the camera and to port: the aircraft lit, the sea dark.
 sun_direction = [-0.50, 0.71, -0.50]
-solar_lut = "../luts/astmg173.csv"
+# ASTM G-173 continued past its 4000 nm end by a 5778 K Planck tail to 15 um
+# (scripts/gen_real_scene_luts.py solar), so MWIR/LWIR camera channels have a
+# sun to read. The tail is a modelling assumption, not measured IR sunlight.
+solar_lut = "../luts/astmg173_planck15um.csv"
 solar_lut_columns = [4, 3]
 solar_lut_diffuse_is_global = true
 
