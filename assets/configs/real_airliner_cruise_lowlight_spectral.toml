@@ -12,9 +12,10 @@
 # nacelles with fan, spinner, core cowl and plug, pylons, flap-track fairings,
 # navigation lights. The livery (tools/gen_livery.py) is fictitious.
 #
-# Below it, cloud_deck.vdb beside the glTF holds a broken stratocumulus layer
-# (1.15-2.0 km, 40 x 40 km centred 14 km ahead, 20 m voxels) as liquid water content and droplet
-# effective radius, rendered as the first [[volumes]] entry at the end.
+# Below it, cloud_field_L0..L6.vdb beside the glTF hold a broken stratocumulus
+# field (1.15-1.99 km) out to the sea's edge as liquid water content and droplet
+# effective radius, seven nested resolutions of one field (20 m near the
+# aircraft to 1280 m at 2000 km), rendered as the first [[volumes]] entries.
 #
 # The sea (open_ocean.gltf) is flat at y = 0: from cruise the waves are far
 # below a pixel, and their slope statistics are the GGX roughness instead
@@ -67,8 +68,8 @@ name = "ocean"
 [camera]
 # Chase position 42 m behind, 30 m off the port side, 34 m above, looking
 # down 40 deg: the aircraft against the cloud deck 8.5 km below, which a
-# level view cannot see. The deck runs past every corner of this frame
-# (it is 40 km across). (A view into the sun's glint,
+# level view cannot see. The cloud field runs to the sea's edge
+# (2000 km), past every frame. (A view into the sun's glint,
 # sun_direction = [0.79, 0.50, 0.355], shows how much of the signal from
 # 10 km is path radiance looking towards the sun.)
 position = [-42.0, 32.0, -30.0]
@@ -173,7 +174,7 @@ emissive = [0.0, 0.0, 0.0]
 #   Pylon aft fairing: no own material; it stays at the skin's 243 K.
 #   Sea: 288.15 K, the ISA sea-level temperature, day and night; the bed under
 #   the water takes the same.
-#   The exhaust plumes are the gas volume after the cloud deck (build_plume.py).
+#   The exhaust plumes are the gas volume after the cloud levels (build_plume.py).
 # ----------------------------------------------------------------------------
 [material_overrides."OpenOcean"]
 ir_temperature_k = 288.15
@@ -194,17 +195,69 @@ ir_temperature_k = 250.0
 ir_temperature_k = 245.0
 
 # ----------------------------------------------------------------------------
-# The cloud deck: water droplets, their optics by Mie from liquid water's n,k
+# The cloud field: water droplets, their optics by Mie from liquid water's n,k
 # (Hale & Querry 1973) over each voxel's effective radius, the phase function
 # Jendersie & d'Eon's HG + Draine fit. Its temperature falls from the sea's
 # 288 K at 6.5 K/km, ~277 K in the layer.
+# One field in seven nested levels (scripts/gen_airliner_clouds.py; seeds and
+# sha256 in cloud_field_L*.json beside the glTF): 20 m voxels within 20 km of
+# the aircraft, the voxel doubling and the half-width doubling per level
+# (each at most one VIS pixel across where it starts), 1280 m out to the sea's
+# edge at 2000 km. Adjacent levels cross-fade in a jittered band, so the liquid
+# water is continuous at every join. Irregular, mutually disjoint cloud regions
+# (an excursion set of a fractal field, 512 km outer scale) in one connected
+# clear sky, thinning towards their edges; inside them the closed-cell
+# stratocumulus of the old 40 km deck (1.15-1.99 km). Columns with tau550 > 1
+# cover 30% of the sea square.
 # ----------------------------------------------------------------------------
 [[volumes]]
 translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
-name = "cloud_deck"
+name = "cloud_L0"
 kind = "cloud"
 temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
-file = "../models/realistic/airliner_cruise/cloud_deck.vdb"
+file = "../models/realistic/airliner_cruise/cloud_field_L0.vdb"
+
+[[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
+name = "cloud_L1"
+kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
+file = "../models/realistic/airliner_cruise/cloud_field_L1.vdb"
+
+[[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
+name = "cloud_L2"
+kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
+file = "../models/realistic/airliner_cruise/cloud_field_L2.vdb"
+
+[[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
+name = "cloud_L3"
+kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
+file = "../models/realistic/airliner_cruise/cloud_field_L3.vdb"
+
+[[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
+name = "cloud_L4"
+kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
+file = "../models/realistic/airliner_cruise/cloud_field_L4.vdb"
+
+[[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
+name = "cloud_L5"
+kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
+file = "../models/realistic/airliner_cruise/cloud_field_L5.vdb"
+
+[[volumes]]
+translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
+name = "cloud_L6"
+kind = "cloud"
+temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
+file = "../models/realistic/airliner_cruise/cloud_field_L6.vdb"
 
 # ----------------------------------------------------------------------------
 # The exhaust plumes: both engines' core jets as one gas volume (kind = "gas",
