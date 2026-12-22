@@ -1,20 +1,29 @@
 """Airliner cloud field: nested multi-resolution OpenVDB cloud levels (realistic scene f).
 
 Replaces the single 40 x 40 km cloud_deck.vdb (straight truncation edges in the
-20/35 deg views, no large clear areas) with a field that reaches the sea's edge
-(open_ocean.gltf is flat to +-2000 km) as seven nested square levels, finest at
-the aircraft:
+20/35 deg views, no large clear areas) with a field that reaches the horizon as
+five nested levels, finest at the aircraft:
 
   level  voxel (h x v)   half-width   reaches (VIS px at the inner edge)
   L0     20 m x 20 m       20 km      the old deck's resolution
   L1     40 m x 20 m       40 km      40 m  = 0.92 VIS px at 20 km
   L2     80 m x 40 m       80 km      80 m  = 0.92 px at 40 km
   L3    160 m x 40 m      160 km      ...
-  L4    320 m x 60 m      320 km
-  L5    640 m x 84 m      640 km
-  L6   1280 m x 84 m     2000 km      the sea's edge
+  L4    320 m x 60 m      175.3 km    the horizon of the cloud tops
 
-Vertical voxels stay at or below 84 m (10 layers in the 840 m layer): with 120 m
+Every level is cut to the disc of that last radius under the aircraft (L3's
+corners reach past it).
+
+Where the scene ends. The scene is flat and the earth is not: past the horizon a
+flat sea is still in view, where a real camera sees the limb of the atmosphere.
+MODTRAN's lines of sight from 10.668 km (refraction included, the ones the
+renderer's atmosphere table is made of) reach the ground down to 3.122 deg below
+the horizontal, which the flat sea passes at 195.6 km: the sea is a disc of that
+radius (stage "sea"). A cloud top at height y is in view down to the depression
+whose line touches y, 2.834 deg for the layer's 1990 m top: 175.3 km. Beyond them
+the renderer shows its table's limb sky. (The geometric dip is 3.31 deg.)
+
+Vertical voxels stay at or below 60 m (14 layers in the 840 m layer): with 120 m
 the thinnest clouds fall between layers and the interior cloudy fraction drops
 from 0.78 to 0.73 (mean optical depth is kept either way).
 A level's voxel is at most one VIS pixel across (IFOV 45 deg / 360 px = 2.18
@@ -41,7 +50,7 @@ al. 2015, JQSRT 153:95) and cloud sizes n(L) ~ L^-1.66 from 0.1 to >= 1500 km
 gives region / clear chord exponents of about -1.8 / -1.5 (H = 0.65, the
 iso-line dimension 1.35 of Lovejoy 1982, Science 216:185, gives -1.5 / -1.2),
 and a 512 km outer scale keeps the largest region near 1000 km with no region
-spanning the sea square (a 2048 km outer scale put 80% of the mask in one).
+spanning the 4000 km square (a 2048 km outer scale put 80% of the mask in one).
 Near the boundary the cloud thins: the column's top height is scaled by taper
 = smoothstep((S - theta) / delta), delta giving a median taper width of ~3 km
 (about two Sc cells).
@@ -58,7 +67,7 @@ Worley seeds are hashed per cell, so any level can evaluate any place.
 Coverage: a column is cloudy when its 550 nm optical depth tau = sum 3 LWC dz /
 (2 rho_w r_eff) exceeds 1 (the CALIPSO cloudy/clear cut of Kiemle et al. 2015,
 JQSRT 153:95; the old deck's cover_fraction used the same). theta is solved so
-that the cloudy fraction over the whole sea square is 0.30, from the region-
+that the cloudy fraction over a 4000 km square is 0.30, from the region-
 interior statistic F(taper) measured on random columns.
 
 Frame: scene world before the [[volumes]] translation (glTF Y up, metres, the
@@ -71,6 +80,8 @@ Run with Blender's bundled Python (numpy + openvdb; Blender itself not needed):
   $PY scripts/gen_airliner_clouds.py fill  --work W        # F(taper) on random columns
   $PY scripts/gen_airliner_clouds.py mask  --work W        # theta, delta, offset -> W/mask.json
   $PY scripts/gen_airliner_clouds.py level N --work W --out assets/models/realistic/airliner_cruise
+  $PY scripts/gen_airliner_clouds.py cover --work W       # projected cloud fraction within the cloud disc
+  $PY scripts/gen_airliner_clouds.py sea --out assets/models/realistic/airliner_cruise     # open_ocean.gltf
 All randomness comes from SEEDS below (recorded in every output JSON). Output
 is ASCII only.
 """
@@ -94,9 +105,12 @@ SEEDS = {
 }
 BASE_M = 1150.0               # cloud base above the sea (m), as the old deck
 LAYER_M = 840.0               # layer depth of the grid (1150 .. 1990 m), as the old deck (42 x 20 m)
-COVER_TARGET = 0.30           # cloudy-column fraction over the whole sea square
+COVER_TARGET = 0.30           # cloudy-column fraction over the FIELD_HALF_M square
 TAU_CLOUDY = 1.0              # 550 nm column optical depth threshold of a cloudy column
-SEA_HALF_M = 2.0e6            # open_ocean.gltf: x, z in [-2000, 2000] km
+FIELD_HALF_M = 2.0e6          # the square the field's threshold is solved over (cover 0.30): 4000 km, several outer scales
+ZENITH_GROUND_DEG = 93.1219   # MODTRAN's line of sight from 10.668 km that touches the ground (refraction included)
+SEA_R_M = 195.6e3             # 10 668 m / tan(3.1219 deg): where the flat sea passes that line
+CLOUD_R_M = 175.3e3           # the same for the layer's top, 1990 m (2.834 deg)
 HURST = 0.5                   # chord-length exponents of the mask bracket the observed -5/3 (see the docstring)
 OCT_MAX_M = 512e3             # largest octave wavelength of S (outer scale)
 OCT_MIN_M = 2e3               # smallest octave wavelength of S
@@ -110,9 +124,7 @@ LEVELS = [
     (40.0, 20.0, 40e3),
     (80.0, 40.0, 80e3),
     (160.0, 40.0, 160e3),
-    (320.0, 60.0, 320e3),
-    (640.0, 84.0, 640e3),
-    (1280.0, 84.0, SEA_HALF_M),
+    (320.0, 60.0, 176e3),     # clouds within CLOUD_R_M only
 ]
 BLEND_FRAC = 0.10             # join band width / W_l
 
@@ -387,12 +399,12 @@ def stage_mask(work):
             theta = 0.5 * (lo + hi)
         return theta, delta
 
-    # a first theta from the stationary sample, then per candidate position over the sea square itself
+    # a first theta from the stationary sample, then per candidate position over the square itself
     theta0, delta0 = solve_theta(sp, float(np.quantile(sp, 1.0 - COVER_TARGET / fc[-1])))
     r = np.arange(-NEAR_R_M, NEAR_R_M + 1, 500.0)
     RX, RZ = np.meshgrid(r, r, indexing="ij")
     disc = np.hypot(RX, RZ) <= NEAR_R_M
-    gd4 = np.arange(-SEA_HALF_M + 2e3, SEA_HALF_M, 4e3)
+    gd4 = np.arange(-FIELD_HALF_M + 2e3, FIELD_HALF_M, 4e3)
     D4X, D4Z = np.meshgrid(gd4, gd4, indexing="ij")
 
     def near_field(ox, oz, theta, delta):
@@ -409,7 +421,7 @@ def stage_mask(work):
         if 0.15 <= cov <= 0.45:
             cands.append((c, float(ox), float(oz), cov))
     cands.sort(key=lambda q: abs(q[3] - COVER_TARGET))
-    # the aircraft's position: the first of the ranked candidates whose sea square, with its own theta
+    # the aircraft's position: the first of the ranked candidates whose square, with its own theta
     # (cover 0.30 over the square), keeps 0.2 <= near-field cover <= 0.4 and >= 2 regions in the disc
     tried = []
     best = None
@@ -423,8 +435,8 @@ def stage_mask(work):
     if best is None:
         raise SystemExit("no candidate position met the near-field criterion: %r" % tried)
     c, ox, oz, cov, ncomp, theta, delta = best
-    # domain cover with the chosen offset, on a 2 km raster of the sea square
-    gd = np.arange(-SEA_HALF_M + 1e3, SEA_HALF_M, 2e3)
+    # domain cover with the chosen offset, on a 2 km raster of the square
+    gd = np.arange(-FIELD_HALF_M + 1e3, FIELD_HALF_M, 2e3)
     DX, DZ = np.meshgrid(gd, gd, indexing="ij")
     sd = field_S(DX + ox, DZ + oz, norm)
     dom_cover = cover_of(theta, delta, sd.ravel())
@@ -466,7 +478,9 @@ def level_weight(lv, x, z):
     w = own_weight(lv, x, z)
     if lv > 0:
         w = w * (1.0 - own_weight(lv - 1, x, z))
-    return w
+    # The field ends in a circle under the aircraft: a square level's corners (226 km for L3) would put cloud past the
+    # tops' horizon at the diagonal azimuths, up to 0.45 deg above it.
+    return w * (np.hypot(x, z) <= CLOUD_R_M)
 
 
 def stage_level(work, out_dir, lv, tile_cols=250):
@@ -548,11 +562,91 @@ def stage_level(work, out_dir, lv, tile_cols=250):
                                            "cloudy_fraction_where_weight_ge_0.5", "seconds")}))
 
 
+def stage_cover(work):
+    """Projected cloudy fraction (tau550 > TAU_CLOUDY) of the disc CLOUD_R_M, from the levels' column-tau maps:
+    each place counted once, on the level that owns it (join weight >= 0.5)."""
+    disc = cloudy = 0.0
+    thr = {0.3: 0.0, 3.0: 0.0}
+    per = []
+    for lv in range(len(LEVELS)):
+        vh, vv, W, n, ny, x0 = level_geometry(lv)
+        c = x0 + np.arange(n) * vh
+        own = (np.load(os.path.join(work, "weight_L%d.npy" % lv)) >= 0.5) & (np.hypot(*np.meshgrid(c, c, indexing="ij")) <= CLOUD_R_M)
+        tau = np.load(os.path.join(work, "tau_L%d.npy" % lv))[own]
+        a = vh * vh / 1e6
+        disc += tau.size * a
+        cloudy += (tau > TAU_CLOUDY).sum() * a
+        for t in thr:
+            thr[t] += (tau > t).sum() * a
+        per.append({"level": lv, "owned_km2": tau.size * a, "cloudy_fraction_owned": float((tau > TAU_CLOUDY).mean())})
+    out = {"radius_m": CLOUD_R_M, "disc_km2": math.pi * (CLOUD_R_M / 1e3) ** 2, "owned_km2": disc,
+           "projected_cloud_fraction_tau_gt_1": cloudy / disc, "projected_cloud_fraction_tau_gt_0.3": thr[0.3] / disc,
+           "projected_cloud_fraction_tau_gt_3": thr[3.0] / disc,
+           "over_the_sea_disc_tau_gt_1": cloudy / (math.pi * (SEA_R_M / 1e3) ** 2), "per_level": per}
+    json.dump(out, open(os.path.join(work, "cover.json"), "w"), indent=1)
+    print(json.dumps(out, indent=1))
+
+
+def stage_sea(out_dir):
+    """open_ocean.gltf: the sea, a disc of radius SEA_R_M at y = 0, over a dark bed of the same radius 300 m down.
+
+    Materials as airliner_cruise/build.py's build_ocean made them. Flat, because from cruise the waves are far below a
+    pixel; their slopes are the roughness (Cox & Munk 1954: mss 0.003 + 5.12e-3 U, 7 m/s -> GGX alpha 0.20, perceptual
+    0.44). Rings that widen outwards, not one polygon: a triangle hundreds of kilometres long bands at grazing angles.
+    360 sides stay within 7.5 m of the circle, 0.0001 deg seen from the aircraft.
+    """
+    import struct
+    sides = 360
+    rings = [r for r in (100.0 * 1.6 ** k for k in range(40)) if r < 0.8 * SEA_R_M] + [SEA_R_M]
+    ang = 2.0 * math.pi * np.arange(sides) / sides
+
+    def disc(radii, y):
+        pos = [np.array([[0.0, y, 0.0]])]
+        pos += [np.stack([r * np.cos(ang), np.full(sides, y), r * np.sin(ang)], -1) for r in radii]
+        j = np.arange(sides)
+        k = (j + 1) % sides
+        tri = [np.stack([np.zeros(sides, int), 1 + k, 1 + j], -1)]     # counter-clockwise from above
+        for i in range(len(radii) - 1):
+            a, b = 1 + i * sides, 1 + (i + 1) * sides
+            tri += [np.stack([a + j, a + k, b + j], -1), np.stack([a + k, b + k, b + j], -1)]
+        return np.concatenate(pos).astype("<f4"), np.concatenate(tri).astype("<u2")
+
+    meshes = [("Ocean_Bed", *disc([SEA_R_M], -300.0), 0), ("Ocean_Surface", *disc(rings, 0.0), 1)]
+    blob, views, acc, gmesh = b"", [], [], []
+    for name, pos, tri, mat in meshes:
+        nrm = np.tile(np.array([0.0, 1.0, 0.0], "<f4"), (len(pos), 1))
+        first = len(acc)
+        for arr, target, ctype, kind in ((pos, 34962, 5126, "VEC3"), (nrm, 34962, 5126, "VEC3"), (tri.ravel(), 34963, 5123, "SCALAR")):
+            data = arr.tobytes()
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data), "target": target})
+            acc.append({"bufferView": len(views) - 1, "componentType": ctype, "count": len(arr), "type": kind})
+            blob += data + b"\0" * (-len(data) % 4)
+        acc[first]["min"], acc[first]["max"] = [pos.min(0).tolist(), pos.max(0).tolist()]
+        gmesh.append({"name": name, "primitives": [{"attributes": {"POSITION": first, "NORMAL": first + 1}, "indices": first + 2, "material": mat}]})
+    doc = {
+        "asset": {"generator": "scripts/gen_airliner_clouds.py sea", "version": "2.0"},
+        "extensionsUsed": ["KHR_materials_ior", "KHR_materials_transmission", "KHR_materials_volume"],
+        "scene": 0, "scenes": [{"name": "Scene", "nodes": [0, 1]}],
+        "nodes": [{"mesh": i, "name": m[0]} for i, m in enumerate(meshes)],
+        "materials": [
+            {"doubleSided": True, "name": "Ocean_Deep_Bed",
+             "pbrMetallicRoughness": {"baseColorFactor": [0.01, 0.01, 0.012, 1], "metallicFactor": 0, "roughnessFactor": 0.9}},
+            {"doubleSided": True, "name": "OpenOcean",
+             "extensions": {"KHR_materials_transmission": {"transmissionFactor": 1.0}, "KHR_materials_ior": {"ior": 1.338},
+                            "KHR_materials_volume": {"thicknessFactor": 10.0, "attenuationColor": [0.03, 0.42, 0.62], "attenuationDistance": 10.0}},
+             "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.44}}],
+        "meshes": gmesh, "accessors": acc, "bufferViews": views,
+        "buffers": [{"byteLength": len(blob), "uri": "open_ocean.bin"}]}
+    open(os.path.join(out_dir, "open_ocean.bin"), "wb").write(blob)
+    json.dump(doc, open(os.path.join(out_dir, "open_ocean.gltf"), "w", newline="\n"), indent=1)
+    print("open_ocean.gltf: radius %.1f km, %d + %d triangles" % (SEA_R_M / 1e3, len(meshes[0][2]), len(meshes[1][2])))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("stage", choices=["fill", "mask", "level"])
+    ap.add_argument("stage", choices=["fill", "mask", "level", "cover", "sea"])
     ap.add_argument("n", nargs="?", type=int)
-    ap.add_argument("--work", required=True)
+    ap.add_argument("--work", default=".", help="not used by the sea stage")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets",
                                                   "models", "realistic", "airliner_cruise"))
     a = ap.parse_args()
@@ -561,6 +655,10 @@ def main():
         stage_fill(a.work)
     elif a.stage == "mask":
         stage_mask(a.work)
+    elif a.stage == "cover":
+        stage_cover(a.work)
+    elif a.stage == "sea":
+        stage_sea(a.out)
     else:
         stage_level(a.work, a.out, a.n)
 
