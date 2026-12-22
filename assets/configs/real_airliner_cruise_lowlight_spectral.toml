@@ -159,19 +159,18 @@ emissive = [0.0, 0.0, 0.0]
 #   B2 gives, at ISA cruise near 10.7 km and Mach 0.8-0.85, a first-turbine
 #   exit (core exhaust) temperature T50 = 612-630 K, a fan rotor entry
 #   temperature T120 ~ 250 K and a fan tip exit temperature T125 = 270-278 K.
-#   The glTF has ONE material for the core cowl (the core nozzle sleeve) and
-#   the exhaust plug (Exhaust_Nozzle_Inconel), ONE for the whole nacelle
-#   (Nacelle_Paint_White: outer cowl, bypass duct and fan nozzle lip), and the
-#   pylons share the airframe's white paint, so per-part values cannot be
-#   given here (that needs separate materials in airliner_cruise/build.py):
-#     Exhaust_Nozzle_Inconel 600 K -- the plug and the nozzle's inner wall are
-#       wetted by the ~610-630 K core stream and run a little under it; the
-#       sleeve's outer face, in the fan stream, would really be cooler.
-#     Nacelle_Paint_White 255 K -- between the outer cowl (recovery 243 K plus
-#       some core-compartment heat) and the ~270-278 K fan stream in the duct
-#       and at the fan nozzle.
+#   Each part has a material of its own (airliner_cruise/build.py):
+#     Exhaust_Nozzle_Inconel 600 K -- the core nozzle's inner wall and lip, and
+#     Exhaust_Plug_Inconel 600 K -- the plug: wetted by the ~610-630 K core
+#       stream, they run a little under it.
+#     Core_Cowl_Outer, Fan_Duct_Nozzle, Pylon_Aft_Fairing 275 K -- the core
+#       cowl's outer skin, the bypass duct with the fan nozzle's edge, and the
+#       pylon behind it stand in the fan stream: the middle of T125 above.
+#       Check: total temperature 245.4 K through a fan of pressure ratio
+#       1.4-1.5 at 0.9 efficiency gives 273-279 K.
+#     Nacelle_Paint_White 243 K -- the outer cowl, the skin's recovery
+#       temperature; core-compartment heat is not modelled.
 #     Fan_Blades_Titanium 250 K (T120); Spinner_Black 245 K (stagnation).
-#   Pylon aft fairing: no own material; it stays at the skin's 243 K.
 #   Sea: 288.15 K, the ISA sea-level temperature, day and night; the bed under
 #   the water takes the same.
 #   The exhaust plumes are the gas volume after the cloud levels (build_plume.py).
@@ -185,8 +184,20 @@ ir_temperature_k = 288.15
 [material_overrides."Exhaust_Nozzle_Inconel"]
 ir_temperature_k = 600.0
 
+[material_overrides."Exhaust_Plug_Inconel"]
+ir_temperature_k = 600.0
+
+[material_overrides."Core_Cowl_Outer"]
+ir_temperature_k = 275.0
+
+[material_overrides."Fan_Duct_Nozzle"]
+ir_temperature_k = 275.0
+
+[material_overrides."Pylon_Aft_Fairing"]
+ir_temperature_k = 275.0
+
 [material_overrides."Nacelle_Paint_White"]
-ir_temperature_k = 255.0
+ir_temperature_k = 243.0
 
 [material_overrides."Fan_Blades_Titanium"]
 ir_temperature_k = 250.0
@@ -301,6 +312,18 @@ spectral_material_ref = "QLR Inconel oxidized"
 # inconel_oxidized (M 0% / P 0% / S 100%)
 
 [[materials]]
+name = "Core_Cowl_Outer"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Inconel oxidized"
+# inconel_oxidized (M 0% / P 0% / S 100%)
+
+[[materials]]
+name = "Exhaust_Plug_Inconel"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Inconel oxidized"
+# inconel_oxidized (M 0% / P 0% / S 100%)
+
+[[materials]]
 name = "Fan_Blades_Titanium"
 spectral_material_type = "quantiloom_realscenes"
 spectral_material_ref = "QLR Titanium bare"
@@ -349,6 +372,12 @@ spectral_material_ref = "QLR Paint white fresh TiO2 alkyd ~ tint of Nacelle_Pain
 # paint_white_fresh (M 0% / P 99% / S 1%)
 
 [[materials]]
+name = "Fan_Duct_Nozzle"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd ~ tint of Nacelle_Paint_White"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
 name = "NavLight_Green"
 spectral_material_type = "quantiloom_realscenes"
 spectral_material_ref = "QLR Nylon green"
@@ -362,6 +391,12 @@ spectral_material_ref = "QLR HDPE white opaque"
 
 [[materials]]
 name = "Airframe_Paint_White"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Paint white fresh TiO2 alkyd ~ tint of Airframe_Paint_White"
+# paint_white_fresh (M 0% / P 99% / S 1%)
+
+[[materials]]
+name = "Pylon_Aft_Fairing"
 spectral_material_type = "quantiloom_realscenes"
 spectral_material_ref = "QLR Paint white fresh TiO2 alkyd ~ tint of Airframe_Paint_White"
 # paint_white_fresh (M 0% / P 99% / S 1%)

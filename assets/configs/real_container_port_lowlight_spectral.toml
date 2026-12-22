@@ -196,6 +196,8 @@ element_size_m = 1.0
 "Decal_Rust_Bleed" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
 "Quay_Edge_Paint_YellowBlack" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
 "Quay_Wall_Concrete" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.3, convection_h_w_m2k = 13.3 }
+# the land beside and behind the yard, bare gravelly soil out to the horizon, 0.5 m deep, insulated below: soil 0.52 / 2050 / 1840 [I, Table A.3]
+"Shore_Land_Ground" = { thermal_conductivity_w_mk = 0.52, density_kg_m3 = 2050, specific_heat_j_kgk = 1840, thickness_m = 0.5, convection_h_w_m2k = 13.3 }
 # jersey barriers: solid concrete, heated from both sides, so 0.20 m to the mid-plane [I]
 "concrete_road_barrier" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.2, convection_h_w_m2k = 13.3 }
 "concrete_road_barrier_02" = { thermal_conductivity_w_mk = 1.4, density_kg_m3 = 2300, specific_heat_j_kgk = 880, thickness_m = 0.2, convection_h_w_m2k = 13.3 }
@@ -496,6 +498,12 @@ name = "Quay_Wall_Concrete"
 spectral_material_type = "quantiloom_realscenes"
 spectral_material_ref = "QLR Concrete construction grey ~ tint of Quay_Wall_Concrete"
 # concrete (M 100% / P 0% / S 0%)
+
+[[materials]]
+name = "Shore_Land_Ground"
+spectral_material_type = "quantiloom_realscenes"
+spectral_material_ref = "QLR Soil brown gravelly sandy loam"
+# soil_gravelly (M 98% / P 0% / S 2%); visible mean 0.18, the [ground] albedo it replaces
 
 [[materials]]
 name = "Quay_Edge_Paint_YellowBlack"

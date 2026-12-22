@@ -79,6 +79,8 @@ Provenance codes per wavelength segment: **M** measured on this sample; **P** me
 |---|---|---|---|
 | airliner_cruise | NavLight_Red | nylon_red | lamp lens/diffuser off-state proxy; its light is unchanged (emissive_curve) |
 | airliner_cruise | Exhaust_Nozzle_Inconel | inconel_oxidized |  |
+| airliner_cruise | Core_Cowl_Outer | inconel_oxidized |  |
+| airliner_cruise | Exhaust_Plug_Inconel | inconel_oxidized |  |
 | airliner_cruise | Fan_Blades_Titanium | titanium |  |
 | airliner_cruise | Airframe_Paint_Blue | paint_blue |  |
 | airliner_cruise | Leading_Edge_Bare_Aluminium | n,k `main/Al/nk/Rakic.yml` | measured complex index |
@@ -88,10 +90,12 @@ Provenance codes per wavelength segment: **M** measured on this sample; **P** me
 | airliner_cruise | Logo_Light | hdpe_white | lamp lens/diffuser off-state proxy; its light is unchanged (emissive_curve) |
 | airliner_cruise | Airframe_Dark_Grey | paint_grey_dark |  |
 | airliner_cruise | Nacelle_Paint_White | paint_white_fresh |  |
+| airliner_cruise | Fan_Duct_Nozzle | paint_white_fresh | the nacelle paint's tint |
 | airliner_cruise | Nacelle_Lip_Aluminium | n,k `main/Al/nk/Rakic.yml` | measured complex index |
 | airliner_cruise | NavLight_Green | nylon_green | lamp lens/diffuser off-state proxy; its light is unchanged (emissive_curve) |
 | airliner_cruise | NavLight_White | hdpe_white | lamp lens/diffuser off-state proxy; its light is unchanged (emissive_curve) |
 | airliner_cruise | Airframe_Paint_White | paint_white_fresh |  |
+| airliner_cruise | Pylon_Aft_Fairing | paint_white_fresh | the airframe paint's tint |
 | airliner_cruise | Spinner_Black | paint_black |  |
 | airliner_cruise | Ocean_Deep_Bed | silt_loam |  |
 | airliner_cruise | OpenOcean | n,k `main/H2O/nk/Hale.yml` | measured complex index |
@@ -132,6 +136,7 @@ Provenance codes per wavelength segment: **M** measured on this sample; **P** me
 | container_port | Floodlight_LED | hdpe_white | lamp lens/diffuser off-state proxy; its light is unchanged (emissive_curve) |
 | container_port | Floodlight_Housing | paint_grey_dark |  |
 | container_port | Quay_Wall_Concrete | concrete |  |
+| container_port | Shore_Land_Ground | soil_gravelly |  |
 | container_port | Quay_Edge_Paint_YellowBlack | paint_yellow + paint_black (mixture) |  |
 | container_port | Ship_Superstructure_White | paint_white |  |
 | container_port | Ship_Bridge_Windows | plate_glass |  |
