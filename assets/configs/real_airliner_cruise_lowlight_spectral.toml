@@ -12,10 +12,16 @@
 # nacelles with fan, spinner, core cowl and plug, pylons, flap-track fairings,
 # navigation lights. The livery (tools/gen_livery.py) is fictitious.
 #
-# Below it, cloud_field_L0..L6.vdb beside the glTF hold a broken stratocumulus
-# field (1.15-1.99 km) out to the sea's edge as liquid water content and droplet
-# effective radius, seven nested resolutions of one field (20 m near the
-# aircraft to 1280 m at 2000 km), rendered as the first [[volumes]] entries.
+# Below it, cloud_field_L0..L4.vdb beside the glTF hold a broken stratocumulus
+# field (1.15-1.99 km) out to its horizon, 175 km, as liquid water content and
+# droplet effective radius, five nested resolutions of one field (20 m near the
+# aircraft to 320 m at 175 km), rendered as the first [[volumes]] entries.
+#
+# The scene is flat and ends where the earth's curvature would hide it: the sea
+# at 195.6 km, 3.12 deg below the horizontal, where MODTRAN's refracted line of
+# sight from FL350 just touches the ground. Below the horizontal and past the
+# sea's edge the sky is the atmosphere's limb, from the same table as the sea's
+# view path ([atmosphere] partial_path_table).
 #
 # The sea (open_ocean.gltf) is flat at y = 0: from cruise the waves are far
 # below a pixel, and their slope statistics are the GGX roughness instead
@@ -68,8 +74,8 @@ name = "ocean"
 [camera]
 # Chase position 42 m behind, 30 m off the port side, 34 m above, looking
 # down 40 deg: the aircraft against the cloud deck 8.5 km below, which a
-# level view cannot see. The cloud field runs to the sea's edge
-# (2000 km), past every frame. (A view into the sun's glint,
+# level view cannot see. The cloud field runs to its horizon (175 km).
+# (A view into the sun's glint,
 # sun_direction = [0.79, 0.50, 0.355], shows how much of the signal from
 # 10 km is path radiance looking towards the sun.)
 position = [-42.0, 32.0, -30.0]
@@ -107,8 +113,7 @@ solar_lut_columns = [4, 3]
 solar_lut_diffuse_is_global = true
 
 [ground]
-enabled = false                 # the sea mesh is flat to 2000 km: from 10.7 km only the
-                                # last 0.3 deg under the horizon line is past its edge
+enabled = false                 # past the sea's edge is the limb of the atmosphere, not more ground
 
 [atmosphere]
 altitude_offset_m = 10668.0       # world y = 0 is FL350; the atmosphere sees the true height
@@ -119,7 +124,7 @@ t_ground_K = 288.15
 # scripts/atmos/build_partial_path_table.py): the nets' slant stack is too clear
 # in MWIR (the 4.3 um CO2 band, saturated over the whole path) -- the airframe,
 # the cloud deck and the plume's air in front were 0.7-3 K warm without it.
-partial_path_table = "../../../Quantiloom-dev/assets/atmos_tables/airliner_fl350_clear"
+partial_path_table = "../../../Quantiloom-dev/assets/atmos_tables/airliner_fl350_clear_v2"
 
 [refractive_index]
 OpenOcean = "../../../Quantiloom-dev/assets/refractiveindex/database/data/main/H2O/nk/Hale.yml"
@@ -210,16 +215,17 @@ ir_temperature_k = 245.0
 # (Hale & Querry 1973) over each voxel's effective radius, the phase function
 # Jendersie & d'Eon's HG + Draine fit. Its temperature falls from the sea's
 # 288 K at 6.5 K/km, ~277 K in the layer.
-# One field in seven nested levels (scripts/gen_airliner_clouds.py; seeds and
+# One field in five nested levels (scripts/gen_airliner_clouds.py; seeds and
 # sha256 in cloud_field_L*.json beside the glTF): 20 m voxels within 20 km of
 # the aircraft, the voxel doubling and the half-width doubling per level
-# (each at most one VIS pixel across where it starts), 1280 m out to the sea's
-# edge at 2000 km. Adjacent levels cross-fade in a jittered band, so the liquid
-# water is continuous at every join. Irregular, mutually disjoint cloud regions
+# (each at most one VIS pixel across where it starts), 320 m out to the field's
+# end at 175.3 km, a circle where the tops meet the horizon. Adjacent levels
+# cross-fade in a jittered band, so the liquid water is continuous at every
+# join. Irregular, mutually disjoint cloud regions
 # (an excursion set of a fractal field, 512 km outer scale) in one connected
 # clear sky, thinning towards their edges; inside them the closed-cell
 # stratocumulus of the old 40 km deck (1.15-1.99 km). Columns with tau550 > 1
-# cover 30% of the sea square.
+# cover 41% of the 175.3 km disc, 33% of the sea.
 # ----------------------------------------------------------------------------
 [[volumes]]
 translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
@@ -255,20 +261,6 @@ name = "cloud_L4"
 kind = "cloud"
 temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
 file = "../models/realistic/airliner_cruise/cloud_field_L4.vdb"
-
-[[volumes]]
-translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
-name = "cloud_L5"
-kind = "cloud"
-temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
-file = "../models/realistic/airliner_cruise/cloud_field_L5.vdb"
-
-[[volumes]]
-translation = [0.0, -10668.0, 0.0]   # moved down with the scene (see the airliner [[models]])
-name = "cloud_L6"
-kind = "cloud"
-temperature_reference_height = -10668.0   # the sea, where its 6.5 K/km lapse starts from 288 K
-file = "../models/realistic/airliner_cruise/cloud_field_L6.vdb"
 
 # ----------------------------------------------------------------------------
 # The exhaust plumes: both engines' core jets as one gas volume (kind = "gas",

@@ -64,8 +64,7 @@ solar_lut_columns = [4, 3]
 solar_lut_diffuse_is_global = true
 
 [ground]
-enabled = false                 # the sea mesh is flat to 2000 km: from 10.7 km only the
-                                # last 0.3 deg under the horizon line is past its edge
+enabled = false                 # past the sea's edge (195.6 km, the horizon) is sky, not more ground
 
 [atmosphere]
 enabled = true
