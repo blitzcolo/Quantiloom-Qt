@@ -108,21 +108,23 @@ emissive = [0.0, 0.0, 0.0]
 # path passes through the day config's sun_direction at 16.7 h; air 290-298 K,
 # rh 62-78 %. With the NN atmosphere the solver takes the sun (direct, diffuse)
 # and the sky temperature from the networks, row by row, not from the file.
-# Solved from 0 h, every element starting at 294 K (the day's mean air
-# temperature), in 120 s steps, to 16.7 h, the hour the day render shows. 
+# Solved from hour 0, every element starting at 294 K (the day's mean air
+# temperature), in 120 s steps, over TEN spin-up days of the same forcing
+# (assets/forcing/real_container_port_10d.csv: the 24 hourly rows of the day
+# file repeated), then to 16.7 h of day 11 (time_h = 240 + 16.7).
 # element_size_m = 1 solves the triangles of one instance, material and facing
 # within a 1 m cell as one element; per triangle the view-factor precompute of
 # this yard (about 2 M triangles) does not fit (clustered: ~3 min).
 [thermal]
 enabled = true
-time_h = 16.7
+time_h = 256.7
 start_time_h = 0.0
 timestep_s = 120.0
 layers = 8
 initial = "uniform"
 initial_temperature_k = 294.0
-forcing_file = "../forcing/real_container_port_day.csv"
-checkpoint_stride_h = 4.0
+forcing_file = "../forcing/real_container_port_10d.csv"
+checkpoint_stride_h = 24.0
 exchange_rays = 128
 exchange_top_k = 16
 element_size_m = 1.0
