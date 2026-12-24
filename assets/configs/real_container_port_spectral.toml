@@ -110,8 +110,12 @@ emissive = [0.0, 0.0, 0.0]
 # and the sky temperature from the networks, row by row, not from the file.
 # Solved from hour 0, every element starting at 294 K (the day's mean air
 # temperature), in 120 s steps, over TEN spin-up days of the same forcing
-# (assets/forcing/real_container_port_10d.csv: the 24 hourly rows of the day
-# file repeated), then to 16.7 h of day 11 (time_h = 240 + 16.7).
+# (the 24 hourly rows of the day file repeated), then to 16.7 h of day 11
+# (time_h = 240 + 16.7). On day 11 assets/forcing/real_container_port_10d_lag19.csv
+# has denser rows towards 16.7 h, and sun_memory_lags = 19 lets the per-pixel
+# correction use the sun of each of the last 19 rows: without it a pixel shaded
+# for minutes got the temperature of one shaded all day (8 K too cold on the apron).
+# 19 rows are the most one GPU buffer holds for this scene.
 # element_size_m = 1 solves the triangles of one instance, material and facing
 # within a 1 m cell as one element; per triangle the view-factor precompute of
 # this yard (about 2 M triangles) does not fit (clustered: ~3 min).
@@ -123,8 +127,9 @@ timestep_s = 120.0
 layers = 8
 initial = "uniform"
 initial_temperature_k = 294.0
-forcing_file = "../forcing/real_container_port_10d.csv"
-checkpoint_stride_h = 24.0
+forcing_file = "../forcing/real_container_port_10d_lag19.csv"
+sun_memory_lags = 19
+checkpoint_stride_h = 1000.0
 exchange_rays = 128
 exchange_top_k = 16
 element_size_m = 1.0
